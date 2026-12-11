@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Builds
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Environment / secrets (only .env.example files are committed)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local runtime data
+storage/
+uploads/
+logs/
+*.log
+
+# Test artifacts
+playwright-report/
+test-results/
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude local settings
+.claude/settings.local.json
+
+# Local copies of SQL scripts containing real passwords
+*.local.sql
