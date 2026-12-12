@@ -1,3 +1,4 @@
+export * from './amc.js';
 export * from './api.js';
 export * from './attachments.js';
 export * from './audit.js';

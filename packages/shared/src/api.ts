@@ -40,6 +40,7 @@ export const ERROR_CODES = [
   'PAYLOAD_TOO_LARGE',
   'INTERNAL_ERROR',
   'SERVICE_UNAVAILABLE',
+  'GATEWAY_ERROR',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 

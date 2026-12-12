@@ -35,8 +35,8 @@ model User {
   totp      UserTotp?
   auditLogs AuditLog[]
 
-  journalsCreated JournalEntry[]     @relation("JournalCreatedBy")
-  journalsPosted  JournalEntry[]     @relation("JournalPostedBy")
+  journalsCreated JournalEntry[]        @relation("JournalCreatedBy")
+  journalsPosted  JournalEntry[]        @relation("JournalPostedBy")
   periodsClosed   AccountingPeriod[]
   fundTransfers   FundTransfer[]
   invoices        Invoice[]
@@ -46,6 +46,9 @@ model User {
   maintenanceLogs MaintenanceLog[]
   renewalEvents   RenewalEvent[]
   attachments     Attachment[]
+  contracts       MaintenanceContract[]
+  contractEvents  ContractEvent[]
+  subscriptions   Subscription[]
 
   @@map("users")
 }
@@ -429,9 +432,10 @@ model Client {
   createdAt    DateTime    @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt    DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
 
-  invoices Invoice[]
-  payments Payment[]
-  websites Website[]
+  invoices  Invoice[]
+  payments  Payment[]
+  websites  Website[]
+  contracts MaintenanceContract[]
 
   @@index([name])
   @@index([status, name])
@@ -471,6 +475,8 @@ model Vendor {
 enum BankAccountKind {
   BANK
   CASH
+  /// Payment-gateway clearing (Razorpay): money captured but not yet settled. Never chosen manually.
+  GATEWAY
 }
 
 /// A bank or cash account. Its balance is the balance of its ledger account (never stored here).
@@ -591,10 +597,11 @@ model Invoice {
   createdAt          DateTime      @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt          DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
 
-  client      Client              @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  createdBy   User?               @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  client      Client                    @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy   User?                     @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
   lines       InvoiceLine[]
   allocations PaymentAllocation[]
+  cycle       SubscriptionBillingCycle?
 
   @@index([clientId, status])
   @@index([status, dueDate])
@@ -741,11 +748,12 @@ model Payment {
   createdAt      DateTime         @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt      DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
 
-  client      Client?             @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  vendor      Vendor?             @relation(fields: [vendorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  bankAccount BankAccount         @relation(fields: [bankAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  createdBy   User?               @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  allocations PaymentAllocation[]
+  client         Client?             @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  vendor         Vendor?             @relation(fields: [vendorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  bankAccount    BankAccount         @relation(fields: [bankAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy      User?               @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  allocations    PaymentAllocation[]
+  gatewayPayment RazorpayPayment?
 
   @@index([direction, paymentDate])
   @@index([clientId])
@@ -828,12 +836,13 @@ model Website {
   createdAt   DateTime           @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt   DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
 
-  client          Client?          @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  client          Client?               @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   domains         Domain[]
   hostingServices HostingService[]
   sslCertificates SslCertificate[]
   servers         Server[]
   maintenanceLogs MaintenanceLog[]
+  contracts       MaintenanceContract[]
 
   @@index([clientId])
   @@index([status, name])
@@ -1072,4 +1081,293 @@ model BackgroundJobRun {
 
   @@index([jobName, startedAt])
   @@map("background_job_runs")
+}
+
+// ─────────────────────────── AMC and Razorpay ───────────────────────────
+
+enum AmcInterval {
+  MONTHLY
+  QUARTERLY
+  ANNUAL
+}
+
+enum ContractStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+  EXPIRED
+}
+
+enum ContractBillingMethod {
+  MANUAL
+  RAZORPAY
+}
+
+/// Catalogue of maintenance plans (default price per cycle, before GST).
+model MaintenancePlan {
+  id          String      @id @default(uuid(7)) @db.Char(36)
+  name        String      @unique @db.VarChar(120)
+  description String?     @db.Text
+  interval    AmcInterval
+  price       Decimal     @db.Decimal(15, 2)
+  taxType     TaxType     @default(NONE) @map("tax_type")
+  taxRate     Decimal     @default(0) @map("tax_rate") @db.Decimal(7, 4)
+  isActive    Boolean     @default(true) @map("is_active")
+  createdAt   DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+
+  contracts MaintenanceContract[]
+
+  @@map("maintenance_plans")
+}
+
+/// A customer's maintenance agreement. The agreed price (before GST) is fixed per contract.
+model MaintenanceContract {
+  id              String                @id @default(uuid(7)) @db.Char(36)
+  contractNumber  String                @unique @map("contract_number") @db.VarChar(20)
+  clientId        String                @map("client_id") @db.Char(36)
+  websiteId       String?               @map("website_id") @db.Char(36)
+  planId          String                @map("plan_id") @db.Char(36)
+  description     String                @db.VarChar(300)
+  interval        AmcInterval
+  agreedPrice     Decimal               @map("agreed_price") @db.Decimal(15, 2)
+  taxType         TaxType               @default(NONE) @map("tax_type")
+  taxRate         Decimal               @default(0) @map("tax_rate") @db.Decimal(7, 4)
+  startDate       DateTime              @map("start_date") @db.Date
+  endDate         DateTime?             @map("end_date") @db.Date
+  autoRenew       Boolean               @default(false) @map("auto_renew")
+  billingMethod   ContractBillingMethod @default(MANUAL) @map("billing_method")
+  status          ContractStatus        @default(ACTIVE)
+  /// Start of the next cycle to bill. Null once the contract has no further cycles.
+  nextBillingDate DateTime?             @map("next_billing_date") @db.Date
+  notes           String?               @db.Text
+  createdById     String?               @map("created_by_id") @db.Char(36)
+  createdAt       DateTime              @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime              @updatedAt @map("updated_at") @db.DateTime(3)
+
+  client        Client                     @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  website       Website?                   @relation(fields: [websiteId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  plan          MaintenancePlan            @relation(fields: [planId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy     User?                      @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  subscriptions Subscription[]
+  cycles        SubscriptionBillingCycle[]
+  events        ContractEvent[]
+
+  @@index([clientId])
+  @@index([status, nextBillingDate])
+  @@map("maintenance_contracts")
+}
+
+/// Append-only history of a contract: status changes, subscription lifecycle, billing (DB trigger).
+model ContractEvent {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  contractId  String   @map("contract_id") @db.Char(36)
+  type        String   @db.VarChar(60)
+  detail      String   @db.VarChar(500)
+  /// USER, RAZORPAY or SYSTEM.
+  source      String   @db.VarChar(12)
+  actorUserId String?  @map("actor_user_id") @db.Char(36)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  contract MaintenanceContract @relation(fields: [contractId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor    User?               @relation(fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([contractId, createdAt])
+  @@map("contract_events")
+}
+
+enum SubscriptionStatus {
+  CREATED
+  AUTHENTICATED
+  ACTIVE
+  PENDING
+  HALTED
+  PAUSED
+  CANCELLED
+  COMPLETED
+  EXPIRED
+}
+
+/// Local mirror of a Razorpay subscription (a payment mandate, not money).
+model Subscription {
+  id                     String             @id @default(uuid(7)) @db.Char(36)
+  contractId             String             @map("contract_id") @db.Char(36)
+  /// test or live: the Razorpay credentials it was created with.
+  mode                   String             @db.VarChar(4)
+  providerSubscriptionId String             @unique @map("provider_subscription_id") @db.VarChar(40)
+  providerPlanId         String             @map("provider_plan_id") @db.VarChar(40)
+  providerCustomerId     String?            @map("provider_customer_id") @db.VarChar(40)
+  status                 SubscriptionStatus @default(CREATED)
+  /// Provider time of the newest state applied; older (out-of-order) events never overwrite it.
+  statusAt               DateTime           @map("status_at") @db.DateTime(3)
+  cycleAmount            Decimal            @map("cycle_amount") @db.Decimal(15, 2)
+  totalCount             Int                @map("total_count")
+  paidCount              Int                @default(0) @map("paid_count")
+  remainingCount         Int?               @map("remaining_count")
+  currentStart           DateTime?          @map("current_start") @db.DateTime(3)
+  currentEnd             DateTime?          @map("current_end") @db.DateTime(3)
+  chargeAt               DateTime?          @map("charge_at") @db.DateTime(3)
+  authLink               String?            @map("auth_link") @db.VarChar(255)
+  failedPaymentCount     Int                @default(0) @map("failed_payment_count")
+  lastFailureReason      String?            @map("last_failure_reason") @db.VarChar(500)
+  createdById            String?            @map("created_by_id") @db.Char(36)
+  createdAt              DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt              DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+
+  contract  MaintenanceContract        @relation(fields: [contractId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy User?                      @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cycles    SubscriptionBillingCycle[]
+  payments  RazorpayPayment[]
+
+  @@index([contractId])
+  @@index([status])
+  @@map("subscriptions")
+}
+
+/// Razorpay plans created by BusinessOS, reused for identical period/amount/name.
+model RazorpayPlan {
+  id             String   @id @default(uuid(7)) @db.Char(36)
+  mode           String   @db.VarChar(4)
+  providerPlanId String   @unique @map("provider_plan_id") @db.VarChar(40)
+  period         String   @db.VarChar(12)
+  periodInterval Int      @map("period_interval")
+  amountPaise    Int      @map("amount_paise")
+  currency       String   @db.Char(3)
+  itemName       String   @map("item_name") @db.VarChar(120)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@unique([mode, period, periodInterval, amountPaise, currency, itemName], map: "razorpay_plans_reuse_key")
+  @@map("razorpay_plans")
+}
+
+/// One billed cycle of a contract. Unique per (contract, period start): a cycle is never billed twice.
+model SubscriptionBillingCycle {
+  id                String   @id @default(uuid(7)) @db.Char(36)
+  contractId        String   @map("contract_id") @db.Char(36)
+  subscriptionId    String?  @map("subscription_id") @db.Char(36)
+  cycleNo           Int      @map("cycle_no")
+  periodStart       DateTime @map("period_start") @db.Date
+  periodEnd         DateTime @map("period_end") @db.Date
+  /// MANUAL or RAZORPAY.
+  source            String   @db.VarChar(10)
+  invoiceId         String   @unique @map("invoice_id") @db.Char(36)
+  providerPaymentId String?  @unique @map("provider_payment_id") @db.VarChar(40)
+  createdAt         DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  contract     MaintenanceContract @relation(fields: [contractId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  subscription Subscription?       @relation(fields: [subscriptionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  invoice      Invoice             @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([contractId, periodStart], map: "billing_cycles_contract_period_key")
+  @@unique([contractId, cycleNo], map: "billing_cycles_contract_no_key")
+  @@map("subscription_billing_cycles")
+}
+
+enum GatewayEventStatus {
+  PENDING
+  PROCESSED
+  IGNORED
+  FAILED
+  DEAD
+}
+
+/// Verified Razorpay webhook deliveries. The raw body is kept exactly as signed (restricted access).
+/// Doubles as the processing queue (status + next_attempt_at, claimed with SKIP LOCKED).
+model RazorpayEvent {
+  id                String             @id @default(uuid(7)) @db.Char(36)
+  /// x-razorpay-event-id: unique per event; duplicates are ignored on insert.
+  eventId           String             @unique @map("event_id") @db.VarChar(64)
+  eventType         String             @map("event_type") @db.VarChar(64)
+  accountId         String?            @map("account_id") @db.VarChar(40)
+  mode              String             @db.VarChar(4)
+  payload           String             @db.LongText
+  payloadSha256     String             @map("payload_sha256") @db.Char(64)
+  providerCreatedAt DateTime           @map("provider_created_at") @db.DateTime(3)
+  status            GatewayEventStatus @default(PENDING)
+  attempts          Int                @default(0)
+  nextAttemptAt     DateTime           @default(now()) @map("next_attempt_at") @db.DateTime(3)
+  lockedUntil       DateTime?          @map("locked_until") @db.DateTime(3)
+  result            String?            @db.VarChar(500)
+  lastError         String?            @map("last_error") @db.VarChar(1000)
+  processedAt       DateTime?          @map("processed_at") @db.DateTime(3)
+  receivedAt        DateTime           @default(now()) @map("received_at") @db.DateTime(3)
+
+  @@index([status, nextAttemptAt])
+  @@index([eventType, providerCreatedAt])
+  @@map("razorpay_events")
+}
+
+/// A captured Razorpay payment recorded as a receipt (exactly once per provider payment ID).
+model RazorpayPayment {
+  id                String   @id @default(uuid(7)) @db.Char(36)
+  providerPaymentId String   @unique @map("provider_payment_id") @db.VarChar(40)
+  subscriptionId    String?  @map("subscription_id") @db.Char(36)
+  paymentId         String   @unique @map("payment_id") @db.Char(36)
+  amount            Decimal  @db.Decimal(15, 2)
+  fee               Decimal? @db.Decimal(15, 2)
+  tax               Decimal? @db.Decimal(15, 2)
+  method            String?  @db.VarChar(20)
+  capturedAt        DateTime @map("captured_at") @db.DateTime(3)
+  /// Set when the payment appears in a posted settlement.
+  settlementId      String?  @map("settlement_id") @db.Char(36)
+  createdAt         DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  subscription Subscription?       @relation(fields: [subscriptionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  payment      Payment             @relation(fields: [paymentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  settlement   RazorpaySettlement? @relation(fields: [settlementId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([settlementId])
+  @@map("razorpay_payments")
+}
+
+enum SettlementStatus {
+  POSTED
+  NEEDS_REVIEW
+}
+
+/// A Razorpay settlement (from the settlement recon report), posted once it fully reconciles.
+model RazorpaySettlement {
+  id                   String           @id @default(uuid(7)) @db.Char(36)
+  providerSettlementId String           @unique @map("provider_settlement_id") @db.VarChar(40)
+  utr                  String?          @db.VarChar(64)
+  settledOn            DateTime         @map("settled_on") @db.Date
+  gross                Decimal          @db.Decimal(15, 2)
+  fees                 Decimal          @db.Decimal(15, 2)
+  tax                  Decimal          @db.Decimal(15, 2)
+  debits               Decimal          @db.Decimal(15, 2)
+  net                  Decimal          @db.Decimal(15, 2)
+  status               SettlementStatus @default(NEEDS_REVIEW)
+  /// Why it could not be posted (JSON array of messages). Empty once posted.
+  problems             Json
+  bankAccountId        String?          @map("bank_account_id") @db.Char(36)
+  journalEntryId       String?          @unique @map("journal_entry_id") @db.Char(36)
+  createdAt            DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt            DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+
+  items    RazorpaySettlementItem[]
+  payments RazorpayPayment[]
+
+  @@index([status])
+  @@map("razorpay_settlements")
+}
+
+model RazorpaySettlementItem {
+  id           String    @id @default(uuid(7)) @db.Char(36)
+  settlementId String    @map("settlement_id") @db.Char(36)
+  entityId     String    @map("entity_id") @db.VarChar(40)
+  type         String    @db.VarChar(20)
+  amount       Decimal   @db.Decimal(15, 2)
+  fee          Decimal   @db.Decimal(15, 2)
+  tax          Decimal   @db.Decimal(15, 2)
+  credit       Decimal   @db.Decimal(15, 2)
+  debit        Decimal   @db.Decimal(15, 2)
+  settledAt    DateTime? @map("settled_at") @db.DateTime(3)
+  /// MATCHED, UNKNOWN_PAYMENT, AMOUNT_MISMATCH, ALREADY_SETTLED, UNSUPPORTED_TYPE, ARITHMETIC
+  matchStatus  String    @map("match_status") @db.VarChar(20)
+  matchNote    String?   @map("match_note") @db.VarChar(300)
+
+  settlement RazorpaySettlement @relation(fields: [settlementId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@unique([settlementId, entityId, type], map: "settlement_items_entity_key")
+  @@map("razorpay_settlement_items")
 }

@@ -33,6 +33,12 @@ export const PERMISSIONS = {
   INFRA_WRITE: 'infra:write',
   INFRA_SECRETS_REVEAL: 'infra:secrets:reveal',
   NOTIFICATIONS_READ: 'notifications:read',
+  AMC_READ: 'amc:read',
+  AMC_WRITE: 'amc:write',
+  AMC_BILL: 'amc:bill',
+  SUBSCRIPTIONS_MANAGE: 'amc:subscriptions:manage',
+  GATEWAY_READ: 'gateway:read',
+  GATEWAY_MANAGE: 'gateway:manage',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -69,6 +75,12 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   'infra:write': 'Manage websites and infrastructure records, renewals and reminder settings',
   'infra:secrets:reveal': 'Reveal stored server credentials (every reveal is audited)',
   'notifications:read': 'View and dismiss notifications',
+  'amc:read': 'View maintenance plans, contracts, billing cycles and subscriptions',
+  'amc:write': 'Manage maintenance plans and contracts (pause, cancel, edit)',
+  'amc:bill': 'Issue the next billing-cycle invoice for a contract',
+  'amc:subscriptions:manage': 'Create, sync and cancel Razorpay subscriptions',
+  'gateway:read': 'View Razorpay webhook events, settlements and reconciliation',
+  'gateway:manage': 'Retry webhook events, fetch settlements and change Razorpay settings',
 };
 
 export const SUPER_ADMIN_ROLE = 'SUPER_ADMIN';
