@@ -13,19 +13,27 @@ import { createRateLimiters } from './middleware/rate-limit.js';
 import { loadSession } from './middleware/session.js';
 import { buildOpenApiDocument } from './openapi/document.js';
 import { allRoutes } from './routes.js';
+import { createRazorpayGateway, type RazorpayGateway } from './modules/razorpay/gateway.js';
+import { mountRazorpayWebhook } from './modules/razorpay/webhook.js';
 
 export interface AppOptions {
   /** Disable IP rate limiting (integration tests exercise lockout logic directly). */
   disableRateLimit?: boolean;
+  /** Process Razorpay events right after they arrive (default). Tests drive processing explicitly. */
+  processWebhooksInline?: boolean;
 }
 
 export function createApp(
-  input: Omit<AppDeps, 'storage'> & { storage?: FileStorage },
+  input: Omit<AppDeps, 'storage' | 'razorpay'> & {
+    storage?: FileStorage;
+    razorpay?: RazorpayGateway | null;
+  },
   options: AppOptions = {},
 ): Express {
   const deps: AppDeps = {
     ...input,
     storage: input.storage ?? createLocalStorage(input.env.ATTACHMENTS_DIR),
+    razorpay: input.razorpay === undefined ? createRazorpayGateway(input.env) : input.razorpay,
   };
   const { env, logger } = deps;
   const app = express();
@@ -70,7 +78,10 @@ export function createApp(
   const limiters = createRateLimiters({ disabled: options.disableRateLimit === true });
   const api = express.Router();
 
-  // Phase 5: the Razorpay webhook route is mounted here, BEFORE the JSON parser, with express.raw().
+  // Signature-authenticated, raw body: mounted BEFORE the JSON parser, cookies and sessions.
+  mountRazorpayWebhook(api, deps, limiters.webhook, {
+    processInline: options.processWebhooksInline !== false,
+  });
 
   api.use(limiters.api);
   api.use(express.json({ limit: '1mb' }));

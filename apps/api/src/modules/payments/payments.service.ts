@@ -181,6 +181,8 @@ export async function recordPayment(
   tx: Tx,
   input: PaymentInput,
   actor: PostingActor,
+  /** Only the Razorpay processor records receipts into the gateway clearing account. */
+  options: { gateway?: boolean } = {},
 ): Promise<string> {
   const { direction } = input;
   const partyName = await assertParty(tx, direction, input.partyId);
@@ -188,7 +190,11 @@ export async function recordPayment(
     where: { id: input.bankAccountId },
     include: { account: true },
   });
-  if (!bank?.isActive || !bank.account.isActive)
+  if (
+    !bank?.isActive ||
+    !bank.account.isActive ||
+    (bank.kind === 'GATEWAY') !== (options.gateway === true)
+  )
     throw Errors.validation([
       { path: 'bankAccountId', message: 'Choose an active bank or cash account.' },
     ]);
@@ -412,6 +418,10 @@ export async function voidPayment(
 ): Promise<void> {
   const p = await lockPayment(tx, paymentId);
   if (p.status === 'VOID') throw new AppError(409, 'CONFLICT', 'This payment is already void.');
+  if (await tx.razorpayPayment.findUnique({ where: { paymentId } }))
+    throw Errors.businessRule(
+      'This receipt was captured by Razorpay. Money that Razorpay captured is refunded through Razorpay, not voided here.',
+    );
   const active = p.allocations.filter((a) => a.voidedAt === null);
   const docIds = active.map((a) => a.invoiceId ?? a.vendorBillId ?? '');
   const docs = await lockDocuments(tx, p.direction, docIds);

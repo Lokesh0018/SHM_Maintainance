@@ -44,8 +44,27 @@ export async function ledgerBalances(
 
 // ── Bank and cash accounts ───────────────────────────────────────────────
 
+/**
+ * The banking record for Razorpay Clearing (kind GATEWAY), created on first use. Gateway receipts
+ * are recorded against it; it is never offered for manual receipts, transfers or statements.
+ */
+export async function gatewayBankAccountId(tx: Tx): Promise<string> {
+  const accountId = await accountForRole(tx, 'RAZORPAY_CLEARING');
+  const bank = await tx.bankAccount.upsert({
+    where: { accountId },
+    create: { accountId, kind: 'GATEWAY' },
+    update: {},
+  });
+  if (bank.kind !== 'GATEWAY')
+    throw Errors.businessRule(
+      'The Razorpay Clearing ledger account is registered as a bank or cash account. Map the RAZORPAY_CLEARING role to a separate account.',
+    );
+  return bank.id;
+}
+
 export async function listBankAccounts(db: Db): Promise<BankAccountDto[]> {
   const rows = await db.bankAccount.findMany({
+    where: { kind: { in: ['BANK', 'CASH'] } },
     include: { account: true },
     orderBy: { account: { code: 'asc' } },
   });
@@ -64,7 +83,7 @@ export async function listBankAccounts(db: Db): Promise<BankAccountDto[]> {
     accountId: r.accountId,
     code: r.account.code,
     name: r.account.name,
-    kind: r.kind,
+    kind: r.kind === 'CASH' ? 'CASH' : 'BANK',
     bankName: r.bankName,
     accountNumberLast4: r.accountNumberLast4,
     ifsc: r.ifsc,
@@ -149,7 +168,7 @@ export async function updateBankAccount(
   actor: PostingActor,
 ): Promise<void> {
   const bank = await tx.bankAccount.findUnique({ where: { id }, include: { account: true } });
-  if (!bank) throw Errors.notFound('Bank account');
+  if (!bank || bank.kind === 'GATEWAY') throw Errors.notFound('Bank account');
   await tx.account.update({
     where: { id: bank.accountId },
     data: { name: input.name, isActive: input.isActive },
@@ -179,7 +198,7 @@ export async function updateBankAccount(
 
 async function activeBank(tx: Tx, id: string, path: string) {
   const bank = await tx.bankAccount.findUnique({ where: { id }, include: { account: true } });
-  if (!bank?.isActive || !bank.account.isActive)
+  if (!bank?.isActive || !bank.account.isActive || bank.kind === 'GATEWAY')
     throw Errors.validation([{ path, message: 'Choose an active bank or cash account.' }]);
   return bank;
 }
@@ -337,7 +356,7 @@ export async function addStatementLine(
   actor: PostingActor,
 ): Promise<string> {
   const bank = await tx.bankAccount.findUnique({ where: { id: bankAccountId } });
-  if (!bank) throw Errors.notFound('Bank account');
+  if (!bank || bank.kind === 'GATEWAY') throw Errors.notFound('Bank account');
   const line = await tx.bankStatementLine.create({
     data: {
       bankAccountId,

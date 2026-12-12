@@ -1,4 +1,6 @@
 import type { AnyRoute } from './http/route.js';
+import { amcRoutes } from './modules/amc/amc.routes.js';
+import { razorpayRoutes } from './modules/razorpay/razorpay.routes.js';
 import { auditRoutes } from './modules/audit/audit.routes.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
@@ -32,9 +34,14 @@ export const allRoutes: readonly AnyRoute[] = [
   ...infrastructureRoutes,
   ...notificationRoutes,
   ...attachmentRoutes,
+  ...amcRoutes,
+  ...razorpayRoutes,
 ];
 
-/** The only routes allowed to be public. Adding to this list needs a security review. */
+/**
+ * The only routes allowed to be public. Adding to this list needs a security review.
+ * (POST /webhooks/razorpay is outside the registry: raw body, authenticated by HMAC signature.)
+ */
 export const PUBLIC_ROUTE_ALLOWLIST: readonly string[] = [
   'GET /health',
   'GET /ready',

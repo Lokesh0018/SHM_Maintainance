@@ -4,6 +4,13 @@ const booleanFromString = z
   .enum(['true', 'false', '1', '0'])
   .transform((v) => v === 'true' || v === '1');
 
+/** Empty means "not set", so a blank line in .env does not count as a credential. */
+const optionalSecret = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => (v === '' ? undefined : v));
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -52,8 +59,42 @@ const envSchema = z
     ATTACHMENTS_DIR: z.string().min(1).default('storage/attachments'),
     /** How often the background worker runs scheduled jobs. */
     WORKER_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(60),
+    /** How often the worker processes queued Razorpay webhook events. */
+    WEBHOOK_POLL_SECONDS: z.coerce.number().int().min(2).max(3600).default(15),
+    /** Razorpay (Phase 5). Test and live keys are separate; live needs explicit owner approval. */
+    RAZORPAY_MODE: z.enum(['test', 'live']).default('test'),
+    RAZORPAY_KEY_ID: optionalSecret.pipe(
+      z
+        .string()
+        .regex(/^rzp_(test|live)_[A-Za-z0-9]+$/, { error: 'Must be a Razorpay key ID' })
+        .optional(),
+    ),
+    RAZORPAY_KEY_SECRET: optionalSecret,
+    RAZORPAY_WEBHOOK_SECRET: optionalSecret,
+    RAZORPAY_LIVE_APPROVED: booleanFromString.default(false),
   })
   .superRefine((env, ctx) => {
+    if ((env.RAZORPAY_KEY_ID === undefined) !== (env.RAZORPAY_KEY_SECRET === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RAZORPAY_KEY_SECRET'],
+        message: 'Set both RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET, or neither',
+      });
+    }
+    if (env.RAZORPAY_KEY_ID && !env.RAZORPAY_KEY_ID.startsWith(`rzp_${env.RAZORPAY_MODE}_`)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RAZORPAY_KEY_ID'],
+        message: `RAZORPAY_MODE is ${env.RAZORPAY_MODE} but the key is not a ${env.RAZORPAY_MODE} key`,
+      });
+    }
+    if (env.RAZORPAY_MODE === 'live' && !env.RAZORPAY_LIVE_APPROVED) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RAZORPAY_LIVE_APPROVED'],
+        message: 'Live Razorpay keys need owner approval: set RAZORPAY_LIVE_APPROVED=true',
+      });
+    }
     if (env.NODE_ENV === 'production') {
       if (!env.APP_ORIGIN.startsWith('https://')) {
         ctx.addIssue({

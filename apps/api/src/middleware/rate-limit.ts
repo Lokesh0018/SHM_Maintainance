@@ -9,6 +9,7 @@ import { Errors } from '../lib/errors.js';
 export function createRateLimiters(options: { disabled?: boolean } = {}): {
   api: RequestHandler;
   auth: RequestHandler;
+  webhook: RequestHandler;
 } {
   const skip = () => options.disabled === true;
   const handler: RequestHandler = () => {
@@ -29,6 +30,15 @@ export function createRateLimiters(options: { disabled?: boolean } = {}): {
       standardHeaders: 'draft-8',
       legacyHeaders: false,
       skipSuccessfulRequests: true,
+      skip,
+      handler,
+    }),
+    /** Razorpay delivers bursts after outages; generous, but bounded. */
+    webhook: rateLimit({
+      windowMs: 60_000,
+      limit: 600,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
       skip,
       handler,
     }),
