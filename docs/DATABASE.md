@@ -109,19 +109,39 @@ Reminder windows are stored in `system_settings` under `infrastructure.reminderD
 
 `bank_accounts.kind` gains `GATEWAY` (the Razorpay Clearing record, created on first use and hidden from manual banking).
 
+## Tables (Phase 6: projects, marketing, training)
+
+| Table                                                    | Purpose                                                                       | Key constraints                                                |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `cost_allocations`                                       | Part of a posted bill line assigned to a project, batch or marketing contract | CHECK amount > 0, target type; Σ ≤ line taxable (service lock) |
+| `project_types`                                          | Configurable project types (seeded)                                           | `name` unique                                                  |
+| `projects`                                               | Industrial projects (`PRJ/yy-yy/nnnnn`)                                       | CHECK values ≥ 0, dates                                        |
+| `project_milestones`                                     | Milestones; invoice link                                                      | unique (project, seq), invoice unique; CHECK amount > 0        |
+| `project_team`                                           | Team allocation                                                               | CHECK 1–100 %                                                  |
+| `project_revenue_adjustments`                            | DEFER/RELEASE journals                                                        | append-only (triggers); journal entry unique                   |
+| `marketing_contracts` / `marketing_campaigns`            | Fee and ad budget; campaigns                                                  | CHECK amounts ≥ 0                                              |
+| `client_fund_transactions`                               | Client ad money received/spent/refunded                                       | immutable except void (trigger); journal entry unique          |
+| `training_institutions` / `courses` / `training_batches` | Catalogue and batches                                                         | unique names per parent; CHECK fee, capacity, dates            |
+| `students`                                               | Student with individual billing client                                        | `client_id` unique                                             |
+| `enrollments` / `enrollment_installments`                | Agreed fee and installment plan; invoice links                                | unique (batch, student), (enrollment, seq), invoice            |
+
+`invoices` gains an index on (`source_type`, `source_id`).
+
 ## Migrations
 
-| Migration                                       | Contents                                                                                                                                              |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `20261211120000_init_identity_settings_audit`   | Phase 1 tables above + CHECK constraints                                                                                                              |
-| `20261212100000_ledger_foundation`              | Ledger tables, enums, indexes, RESTRICT foreign keys                                                                                                  |
-| `20261212100100_ledger_integrity_rules`         | Ledger CHECK constraints and immutability/balance triggers                                                                                            |
-| `20261212140000_income_expenses_banking`        | Parties, invoices, bills, payments, allocations, bank accounts, transfers, statement lines                                                            |
-| `20261212140100_document_integrity_rules`       | Document CHECK constraints and deletion/immutability triggers                                                                                         |
-| `20261212180000_websites_infrastructure`        | Websites, domains, hosting, SSL, servers, credentials, maintenance logs, renewal history, notifications, attachments, job runs                        |
-| `20261212180100_infrastructure_integrity_rules` | Infrastructure CHECK constraints; append-only renewal history; notification immutability                                                              |
-| `20261212200000_amc_razorpay`                   | AMC plans and contracts, contract history, subscriptions, billing cycles, Razorpay plans, events, payments and settlements; GATEWAY bank account kind |
-| `20261212200100_amc_razorpay_integrity_rules`   | AMC and Razorpay CHECK constraints; append-only contract history; immutable webhook payloads, gateway payments and posted settlements                 |
+| Migration                                       | Contents                                                                                                                                                                                                   |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `20261211120000_init_identity_settings_audit`   | Phase 1 tables above + CHECK constraints                                                                                                                                                                   |
+| `20261212100000_ledger_foundation`              | Ledger tables, enums, indexes, RESTRICT foreign keys                                                                                                                                                       |
+| `20261212100100_ledger_integrity_rules`         | Ledger CHECK constraints and immutability/balance triggers                                                                                                                                                 |
+| `20261212140000_income_expenses_banking`        | Parties, invoices, bills, payments, allocations, bank accounts, transfers, statement lines                                                                                                                 |
+| `20261212140100_document_integrity_rules`       | Document CHECK constraints and deletion/immutability triggers                                                                                                                                              |
+| `20261212180000_websites_infrastructure`        | Websites, domains, hosting, SSL, servers, credentials, maintenance logs, renewal history, notifications, attachments, job runs                                                                             |
+| `20261212180100_infrastructure_integrity_rules` | Infrastructure CHECK constraints; append-only renewal history; notification immutability                                                                                                                   |
+| `20261212200000_amc_razorpay`                   | AMC plans and contracts, contract history, subscriptions, billing cycles, Razorpay plans, events, payments and settlements; GATEWAY bank account kind                                                      |
+| `20261212200100_amc_razorpay_integrity_rules`   | AMC and Razorpay CHECK constraints; append-only contract history; immutable webhook payloads, gateway payments and posted settlements                                                                      |
+| `20261213090000_projects_marketing_training`    | Cost allocations, projects (types, milestones, team, revenue adjustments), marketing contracts, campaigns and client funds, training institutions, courses, batches, students, enrolments and installments |
+| `20261213090100_operations_integrity_rules`     | Phase 6 CHECK constraints; append-only revenue adjustments; immutable client fund transactions                                                                                                             |
 
 ### Commands
 

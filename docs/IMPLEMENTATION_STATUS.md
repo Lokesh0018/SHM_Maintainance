@@ -1,6 +1,6 @@
 # BusinessOS — Implementation Status
 
-Last updated: 2026-12-12 (Phase 5)
+Last updated: 2026-12-12 (Phase 6)
 
 | Phase | Name                                       | Status          | Gate                                                 |
 | ----- | ------------------------------------------ | --------------- | ---------------------------------------------------- |
@@ -10,12 +10,76 @@ Last updated: 2026-12-12 (Phase 5)
 | 3     | Income, expenses, core finance UI          | ☑ Complete      | Gate passed 2026-12-12 · D6, D7 before real invoices |
 | 4     | Website and infrastructure                 | ☑ Complete      | Gate passed 2026-12-12                               |
 | 5     | AMC and Razorpay                           | ◐ Code complete | Real test-mode run waits for keys (D12)              |
-| 6     | Projects, marketing, training              | ☐ Not started   |                                                      |
+| 6     | Projects, marketing, training              | ◐ Code complete | Full E2E rerun pending (low memory)                  |
 | 7     | Sales, purchases, employees, subscriptions | ☐ Not started   |                                                      |
 | 8     | Reports, exports, automation               | ☐ Not started   |                                                      |
 | 9     | Production hardening and release           | ☐ Not started   | D13–D15                                              |
 
 Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLAN.md#4-decisions-that-need-the-owner-or-accountant).
+
+---
+
+## Phase 6: Industrial projects, digital marketing and training
+
+**Status:** ◐ code complete; database suite green. Waiting on a full browser-suite rerun (stopped by low system memory).
+
+### Delivered
+
+- **Industrial projects:**
+  - **Project types** are configurable; the spec's seven examples are seeded.
+  - **Projects** (`PRJ/26-27/00001`) record client, type, scope, location, contract value, estimated cost, GST, dates and status.
+  - **Milestones** can never exceed the contract value. Each is invoiced once (INDUSTRIAL business line) and can be marked complete.
+  - **Team:** named members with role and allocation %.
+  - **Recognition adjustments** are accountant-reviewed DEFER / RELEASE journals to Deferred Revenue, limited to what is recognised or deferred, and append-only.
+  - **Profitability list** shows contract, invoiced, collected, outstanding, recognised, deferred, estimated cost, actual cost and margin, with CSV export.
+- **Cost allocations (shared):**
+  - Any line of a recorded vendor bill can be allocated, in part or whole, to a project, a training batch or a marketing contract, by category, before GST.
+  - The bill line is locked, so allocations never exceed it.
+  - Nothing is posted, because the bill already posted the expense.
+  - Allocations of voided bills drop out of every total. Each cost links back to its bill.
+- **Digital marketing:**
+  - **Contracts** (`MKT/26-27/00001`) record package, services, service fee and interval, GST, the client's advertising budget, dates and renewal date.
+  - **Campaigns** have a budget and track their spend.
+  - **Service-fee invoices** go to the MARKETING line.
+  - **Client ad funds:** money received, spent or refunded posts only between bank and **Client Funds Held**, never revenue. Spends and refunds cannot exceed what was received, voids are exact reversals, and a deposit cannot be voided once its money has been spent.
+  - Client Funds Held is now a control account, so manual journals cannot touch it. A reconciliation compares its ledger balance with the sum of contract balances.
+- **Training:**
+  - **Institutions and courses:** default fee and GST per course.
+  - **Batches:** trainer, seats and status.
+  - **Enrolment:** a new student automatically gets an individual client record for billing. Installments must add up to the agreed fee exactly; un-invoiced installments can be rescheduled; students can be marked completed or dropped.
+  - Each **installment is invoiced once** (TRAINING line) and paid through the normal receipts.
+  - **Balances** per student: total incl. GST, invoiced, paid, outstanding and not yet invoiced. **Batch profitability** is revenue minus allocated trainer and batch costs. Capacity is enforced.
+- **Reminders** (worker, one per record and date): marketing renewals within 30 days; milestones and installments due within 7 days and not yet invoiced.
+- **Usability fix:** client pickers in the new forms, and on the record-payment page, now search on the server, and a client preselected from an invoice is always listed.
+
+### Acceptance criteria
+
+| Criterion                                                                       | Evidence                                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Project contract value, invoiced, collected and recognised revenue are separate | Integration: creating the project posts nothing; the milestone invoice credits 4020 with ₹2,00,000; figures show ₹5,00,000 / ₹2,36,000 / ₹1,00,000 / ₹2,00,000; deferral changes only recognised revenue; E2E checks the page |
+| Project costs link to source expenses                                           | Integration: an allocation shows its bill; over-allocation and wrong categories are refused; voiding the bill removes the cost                                                                                                |
+| Marketing service fee is separate from client ad budget                         | Integration: the fee credits 4030; a deposit credits 2200 with no income line; overspend refused; reconciliation difference ₹0.00; manual journal to 2200 refused; E2E                                                        |
+| Training installment balances are correct                                       | Integration: ₹30,000 + 18% GST over 3 installments gives ₹35,400 total; after invoicing one and receiving ₹5,000: invoiced ₹11,800, paid ₹5,000, outstanding ₹6,800, not invoiced ₹23,600; rescheduling keeps the total       |
+| No duplicated expense or income postings                                        | Integration: allocations create no journal entries; milestones and installments cannot be invoiced twice (409); posting idempotency keys unchanged                                                                            |
+
+### Commands executed and results
+
+| Command                                    | Result                                                                                                                                      |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prisma migrate deploy` (dev and test)     | ✅ 2 new migrations; no drift                                                                                                               |
+| `pnpm --filter @businessos/api db:seed`    | ✅ 42 permissions; 7 project types                                                                                                          |
+| `pnpm -r test`                             | ✅ shared 33, api 214, web 14                                                                                                               |
+| `pnpm test:integration`                    | ✅ 89 passed (8 new)                                                                                                                        |
+| `pnpm test:e2e`                            | ◐ New Phase 6 workflows (3) and screenshots passed individually; the full-suite rerun was stopped by low system memory and must be repeated |
+| `pnpm lint`, typecheck, `prettier --check` | ✅ clean                                                                                                                                    |
+
+### Known limitations
+
+- Ad spend paid through a vendor bill (rather than straight from a bank or card) is not linked to client funds yet. Record it as a SPEND from the account that paid it.
+- Marketing fees and training installments are invoiced on demand; there is no automatic recurring invoicing.
+- Project team members are names. They link to employees when employees arrive in Phase 7.
+- Allocated costs exclude GST (assumes input credit is claimed) **[ACCOUNTANT]**.
+- The invoice and website forms still list only the first 100 clients (from Phases 3–4). Fixed in the new forms and on the record-payment page; the remaining forms move to the shared picker in Phase 7.
 
 ---
 

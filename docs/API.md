@@ -144,3 +144,28 @@ Ledger error codes: `JOURNAL_UNBALANCED` (422, details include `difference`), `P
 | GET                  | `/razorpay/settlements`                                   | `gateway:read`              | Settlements with problems and lines                                             |
 | POST                 | `/razorpay/settlements/fetch`                             | `gateway:manage`            | Import and reconcile one day `{ date }`                                         |
 | POST                 | `/webhooks/razorpay`                                      | HMAC signature (no session) | Razorpay webhook receiver (not in OpenAPI; raw body)                            |
+
+## Endpoints (Phase 6)
+
+| Method                       | Path                                                               | Permission                                   | Purpose                                        |
+| ---------------------------- | ------------------------------------------------------------------ | -------------------------------------------- | ---------------------------------------------- |
+| GET/POST · DELETE `:id`      | `/cost-allocations`                                                | module read / write (by target)              | Costs per project, batch or marketing contract |
+| GET                          | `/bills/:id/allocatable-lines`                                     | `purchases:read`                             | Posted bill lines with free amount             |
+| GET/POST · PUT `:id`         | `/project-types`                                                   | `projects:read` / `projects:write`           | Project types                                  |
+| GET/POST · GET/PUT `:id`     | `/projects`                                                        | `projects:read` / `projects:write`           | Projects with figures                          |
+| POST · PUT/DELETE `:childId` | `/projects/:id/milestones`                                         | `projects:write`                             | Milestones                                     |
+| POST                         | `/projects/:id/milestones/:childId/complete` · `/invoice`          | `projects:write` (+ `sales:post` to invoice) | Complete / invoice a milestone                 |
+| POST · DELETE `:childId`     | `/projects/:id/team`                                               | `projects:write`                             | Team                                           |
+| POST                         | `/projects/:id/revenue-adjustments`                                | `projects:write` + `ledger:journals:post`    | DEFER / RELEASE                                |
+| GET/POST · GET/PUT `:id`     | `/marketing/contracts`                                             | `marketing:read` / `marketing:write`         | Marketing contracts                            |
+| POST · PUT `:childId`        | `/marketing/contracts/:id/campaigns`                               | `marketing:write`                            | Campaigns                                      |
+| POST                         | `/marketing/contracts/:id/fee-invoices`                            | `marketing:write` + `sales:post`             | Service-fee invoice                            |
+| POST                         | `/marketing/contracts/:id/client-funds`                            | `marketing:write` + `payments:write`         | Client money received / spent / refunded       |
+| POST                         | `/marketing/client-funds/:id/void`                                 | `marketing:write` + `payments:write`         | Exact reversal                                 |
+| GET                          | `/marketing/client-funds/reconciliation`                           | `marketing:read`                             | Ledger vs contract balances                    |
+| GET/POST · PUT `:id`         | `/training/institutions`, `/training/courses`, `/training/batches` | `training:read` / `training:write`           | Catalogue and batches                          |
+| GET                          | `/training/batches/:id` · `/training/students?q`                   | `training:read`                              | Batch detail; student search                   |
+| POST                         | `/training/batches/:id/enrollments`                                | `training:write`                             | Enrol (new or existing student)                |
+| PUT                          | `/training/enrollments/:id/installments`                           | `training:write`                             | Reschedule uninvoiced installments             |
+| POST                         | `/training/enrollments/:id/status`                                 | `training:write`                             | Active / completed / dropped                   |
+| POST                         | `/training/installments/:id/invoice`                               | `training:write` + `sales:post`              | Invoice an installment                         |

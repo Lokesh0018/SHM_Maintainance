@@ -6,7 +6,7 @@
 | Company                 | SHM Technologies                                                                                                                    |
 | Normative specification | [`/BusinessOS_Master_Development_Prompt_and_Phase_Plan.md`](../BusinessOS_Master_Development_Prompt_and_Phase_Plan.md) (the "Spec") |
 | Plan version            | 0.1 (Phase 0), 2026-12-11                                                                                                           |
-| Current phase           | **Phase 5 code complete (Razorpay test-mode run pending keys); Phase 6 next**                                                       |
+| Current phase           | **Phase 6 code complete, full E2E rerun pending (Phase 5 Razorpay test-mode run still waits for keys); Phase 7 next**               |
 
 This document turns the Spec into an executable plan. Where this plan and the Spec disagree, the Spec wins unless a deviation is recorded in [§6 Documented deviations](#6-documented-deviations-from-the-spec).
 
@@ -179,7 +179,7 @@ Tasks: plan catalogue · contracts · local subscription state machine · Razorp
 
 **Acceptance:** test-mode subscription created · signatures verified · duplicate events cause no duplicate receipts/entries · failed events create no receipts · active ≠ collected · reconciliation differences visible. **Live keys only after owner sign-off.**
 
-### Phase 6: Industrial projects, marketing and training ☐
+### Phase 6: Industrial projects, marketing and training ◐ (full E2E rerun pending)
 
 Tasks: projects (configurable types), milestones, team, cost allocation linked to source bills/expenses, milestone invoicing, profitability · marketing contracts, campaigns, client ad-fund liability ledger · training institutions/courses/batches/students/enrollments, installments, batch costs and profitability.
 
@@ -224,6 +224,10 @@ Tasks: security review, `pnpm audit`, auth/session/authorization test suites, up
 | X13 | The `razorpay_events` table is the webhook queue (status, `next_attempt_at`, `SKIP LOCKED`) instead of a general `jobs` table.                                                                                                                                            | Same guarantees with one table; the stored payload is the evidence and the work item.                                                                              |
 | X14 | A Razorpay cycle is invoiced when its captured charge arrives (invoice and receipt in one transaction). Manual contracts are invoiced on demand.                                                                                                                          | No invoice is raised for money that may never arrive; collected always equals receipts.                                                                            |
 | X15 | Settlements are posted automatically only when they fully reconcile. Refund, adjustment and transfer lines stay "Needs review" for a manual journal.                                                                                                                      | Nothing is guessed in the ledger.                                                                                                                                  |
+| X16 | One `cost_allocations` table (target: project, batch or marketing contract) instead of `project_cost_allocations` plus separate batch and marketing tables.                                                                                                               | One rule, one lock and one UI for linking costs to source bills; no duplicated logic.                                                                              |
+| X17 | Each training student is billed through their own individual client record, created automatically on enrolment.                                                                                                                                                           | Installments become normal invoices and receipts, so receivables, ageing and reports include fees with no parallel ledger.                                         |
+| X18 | Project recognition uses accountant-reviewed DEFER/RELEASE adjustments against Deferred Revenue; no automatic percentage-of-completion.                                                                                                                                   | The spec asks for configurable, accountant-reviewed handling; automatic POC needs reliable progress measures that don't exist yet.                                 |
+| X19 | Client ad spend is recorded from a bank or cash account; vendor-bill-based ad spend is not linked to client funds yet.                                                                                                                                                    | Keeps the liability exact; bill-based spend needs a dedicated bill line rule (later phase).                                                                        |
 
 ---
 

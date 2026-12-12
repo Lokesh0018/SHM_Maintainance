@@ -199,6 +199,14 @@ After all settlements, `RAZORPAY_CLEARING` should equal the sum of captured-but-
 - Contract value is stored on the project and **never posted**.
 - Milestone invoices use the standard invoice rule with `project_id` and vertical INDUSTRIAL dimensions.
 - Default recognition = on milestone invoice issue. Percentage-of-completion or other methods are applied as accountant-reviewed adjustment journals (`PROJECT_REVENUE_ADJUSTMENT`) [ACCOUNTANT].
+
+**Implementation notes (Phase 6):**
+
+- Milestones total ≤ contract value; each milestone is invoiced once (`invoices.source_type = PROJECT_MILESTONE`). Marketing fees use `MARKETING_CONTRACT`; training installments use `ENROLLMENT_INSTALLMENT`; all go through the standard invoice posting (§4.1) on their business line.
+- `PROJECT_REVENUE_ADJUSTMENT`: DEFER = Dr INDUSTRIAL revenue (4020) · Cr `DEFERRED_REVENUE`; RELEASE = Dr `DEFERRED_REVENUE` · Cr 4020. DEFER ≤ recognised (invoiced before GST − net deferred); RELEASE ≤ deferred. Append-only (DB triggers).
+- Recognised revenue (project) = Σ issued milestone invoices before GST − net deferred. Margin = recognised − allocated cost.
+- **Cost allocations post nothing.** They assign part of a posted vendor bill line (before GST) to a project, batch or marketing contract; Σ allocations per line ≤ the line amount before GST (row lock). Voided bills drop out. Whether non-claimable GST should be added to allocated cost is an accountant decision **[ACCOUNTANT]**.
+- Client advertising funds (§4.7) as built: `CLIENT_FUND` with events `CLIENT_FUND_DEPOSIT|SPEND|REFUND`; void = exact reversal; per-contract balance ≥ 0 always; `CLIENT_FUNDS_HELD` is a control account (manual journals refused).
 - Project costs come from vendor bill lines and salary allocations tagged with `project_id`. Project profitability is the sum of tagged income minus tagged expense lines from the ledger.
 
 ### 4.9 Opening balances

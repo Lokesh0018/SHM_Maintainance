@@ -4,6 +4,18 @@ All notable changes to BusinessOS are recorded here. Format based on [Keep a Cha
 
 ## [Unreleased]
 
+### Added (Phase 6, 2026-12-12)
+
+- Industrial projects: configurable types, milestones (invoiced once), team, accountant-reviewed revenue deferral/release, profitability with CSV export.
+- Cost allocations from posted vendor bills to projects, training batches and marketing contracts (no second posting).
+- Digital marketing contracts, campaigns, service-fee invoices and a client advertising-funds ledger held as a liability, with reconciliation.
+- Training institutions, courses, batches, enrolments with installment plans, installment invoices and batch profitability.
+- Reminders for marketing renewals and due milestones/installments.
+
+### Fixed (Phase 6)
+
+- Record-payment page client/vendor picker searches the server and always lists a preselected party.
+
 ### Added (Phase 5, 2026-12-12)
 
 - Maintenance plans and AMC contracts with billing cycles invoiced once each, and collected/outstanding amounts taken from receipts.
