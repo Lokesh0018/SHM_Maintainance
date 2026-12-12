@@ -1,4 +1,4 @@
-import { Decimal } from 'decimal.js';
+import { Decimal as DecimalJs } from 'decimal.js';
 import { z } from 'zod';
 
 /**
@@ -7,9 +7,9 @@ import { z } from 'zod';
  * - Money crosses the wire as a string with exactly two decimals, e.g. "12500.00".
  * - Rounding is half-up to 2 decimal places.
  */
-const MoneyDecimal = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
+const MoneyDecimal = DecimalJs.clone({ precision: 40, rounding: DecimalJs.ROUND_HALF_UP });
 
-export type MoneyInput = Decimal | string;
+export type MoneyInput = DecimalJs | string;
 
 /** Upper bound of DECIMAL(15,2): 13 integer digits. */
 export const MONEY_PATTERN = /^-?\d{1,13}\.\d{2}$/;
@@ -26,23 +26,23 @@ export const moneyInputSchema = z
   .regex(MONEY_INPUT_PATTERN, { error: 'Enter a valid amount (up to 2 decimals)' })
   .transform((v) => toMoneyString(v));
 
-export function money(value: MoneyInput): Decimal {
+export function money(value: MoneyInput): DecimalJs {
   if (typeof value === 'string' && !MONEY_INPUT_PATTERN.test(value.trim())) {
     throw new RangeError(`Invalid money value: "${value}"`);
   }
   return new MoneyDecimal(value);
 }
 
-export function roundMoney(value: MoneyInput): Decimal {
-  return new MoneyDecimal(value).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+export function roundMoney(value: MoneyInput): DecimalJs {
+  return new MoneyDecimal(value).toDecimalPlaces(2, DecimalJs.ROUND_HALF_UP);
 }
 
 export function toMoneyString(value: MoneyInput): string {
   return roundMoney(value).toFixed(2);
 }
 
-export function sumMoney(values: readonly MoneyInput[]): Decimal {
-  return values.reduce<Decimal>((acc, v) => acc.plus(new MoneyDecimal(v)), new MoneyDecimal(0));
+export function sumMoney(values: readonly MoneyInput[]): DecimalJs {
+  return values.reduce<DecimalJs>((acc, v) => acc.plus(new MoneyDecimal(v)), new MoneyDecimal(0));
 }
 
 export function moneyEquals(a: MoneyInput, b: MoneyInput): boolean {
@@ -53,4 +53,6 @@ export function isZeroMoney(value: MoneyInput): boolean {
   return roundMoney(value).isZero();
 }
 
-export { MoneyDecimal as Decimal };
+/** Decimal constructor configured for money (precision 40, half-up). Also usable as a type. */
+export const Decimal = MoneyDecimal;
+export type Decimal = InstanceType<typeof MoneyDecimal>;

@@ -35,6 +35,10 @@ model User {
   totp      UserTotp?
   auditLogs AuditLog[]
 
+  journalsCreated JournalEntry[]     @relation("JournalCreatedBy")
+  journalsPosted  JournalEntry[]     @relation("JournalPostedBy")
+  periodsClosed   AccountingPeriod[]
+
   @@map("users")
 }
 
@@ -198,4 +202,182 @@ model AuditLog {
   @@index([action, createdAt])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+// ─────────────────────────────── Ledger ───────────────────────────────
+// Double-entry general ledger: the single financial source of truth (docs/ACCOUNTING_RULES.md).
+// Immutability and balance are enforced in the posting service AND by CHECK constraints and
+// triggers in the migration (ADR-008).
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+enum CashFlowCategory {
+  CASH
+  OPERATING
+  INVESTING
+  FINANCING
+}
+
+enum JournalStatus {
+  DRAFT
+  POSTED
+  REVERSED
+}
+
+enum PeriodStatus {
+  OPEN
+  CLOSED
+}
+
+model Account {
+  id               String           @id @default(uuid(7)) @db.Char(36)
+  code             String           @unique @db.VarChar(20)
+  name             String           @db.VarChar(120)
+  accountType      AccountType      @map("account_type")
+  parentId         String?          @map("parent_id") @db.Char(36)
+  /// Group accounts aggregate children and cannot be posted to.
+  isGroup          Boolean          @default(false) @map("is_group")
+  /// System accounts (seeded / role-mapped) cannot be deleted or change type.
+  isSystem         Boolean          @default(false) @map("is_system")
+  isActive         Boolean          @default(true) @map("is_active")
+  /// Cash and bank accounts: their movements make up the cash reports.
+  isCashAccount    Boolean          @default(false) @map("is_cash_account")
+  cashFlowCategory CashFlowCategory @default(OPERATING) @map("cash_flow_category")
+  description      String?          @db.VarChar(255)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+
+  parent    Account?           @relation("AccountTree", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  children  Account[]          @relation("AccountTree")
+  roles     AccountRoleLink[]
+  lines     JournalLine[]
+  verticals BusinessVertical[]
+
+  @@index([parentId])
+  @@index([accountType])
+  @@map("accounts")
+}
+
+/// Maps a posting-rule role (e.g. ACCOUNTS_RECEIVABLE) to one configurable account.
+model AccountRoleLink {
+  role      String   @id @db.VarChar(64)
+  accountId String   @map("account_id") @db.Char(36)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([accountId])
+  @@map("account_roles")
+}
+
+model BusinessVertical {
+  id               String   @id @default(uuid(7)) @db.Char(36)
+  key              String   @unique @db.VarChar(32)
+  name             String   @db.VarChar(100)
+  revenueAccountId String   @map("revenue_account_id") @db.Char(36)
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  revenueAccount Account       @relation(fields: [revenueAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  lines          JournalLine[]
+
+  @@map("business_verticals")
+}
+
+model AccountingPeriod {
+  id         String       @id @default(uuid(7)) @db.Char(36)
+  /// e.g. "2026-27"
+  fiscalYear String       @map("fiscal_year") @db.Char(7)
+  /// e.g. "Apr 2026"
+  name       String       @db.VarChar(20)
+  startDate  DateTime     @unique @map("start_date") @db.Date
+  endDate    DateTime     @map("end_date") @db.Date
+  status     PeriodStatus @default(OPEN)
+  closedAt   DateTime?    @map("closed_at") @db.DateTime(3)
+  closedById String?      @map("closed_by_id") @db.Char(36)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  closedBy User?          @relation(fields: [closedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entries  JournalEntry[]
+
+  @@index([fiscalYear])
+  @@index([endDate])
+  @@map("accounting_periods")
+}
+
+/// Gap-free document numbering per document type and financial year (row-locked increments).
+model NumberSequence {
+  docType    String   @map("doc_type") @db.VarChar(32)
+  fiscalYear String   @map("fiscal_year") @db.Char(7)
+  nextValue  Int      @map("next_value")
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@id([docType, fiscalYear])
+  @@map("number_sequences")
+}
+
+model JournalEntry {
+  id           String        @id @default(uuid(7)) @db.Char(36)
+  /// Assigned when posted (drafts have none), e.g. JV/26-27/000123.
+  entryNumber  String?       @unique @map("entry_number") @db.VarChar(32)
+  entryDate    DateTime      @map("entry_date") @db.Date
+  description  String        @db.VarChar(255)
+  /// Origin of the posting, e.g. MANUAL_JOURNAL, JOURNAL_REVERSAL, INVOICE.
+  sourceType   String        @map("source_type") @db.VarChar(50)
+  sourceId     String        @map("source_id") @db.VarChar(64)
+  /// Business event, e.g. POSTED, INVOICE_ISSUED. (source, id, event) is unique: no double posting.
+  postingEvent String        @map("posting_event") @db.VarChar(64)
+  status       JournalStatus @default(DRAFT)
+  totalDebit   Decimal       @default(0) @map("total_debit") @db.Decimal(15, 2)
+  periodId     String?       @map("period_id") @db.Char(36)
+  reversalOfId String?       @unique @map("reversal_of_id") @db.Char(36)
+  reversedById String?       @unique @map("reversed_by_id") @db.Char(36)
+  createdById  String?       @map("created_by_id") @db.Char(36)
+  postedById   String?       @map("posted_by_id") @db.Char(36)
+  postedAt     DateTime?     @map("posted_at") @db.DateTime(3)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  period     AccountingPeriod? @relation(fields: [periodId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversalOf JournalEntry?     @relation("Reversal", fields: [reversalOfId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversal   JournalEntry?     @relation("Reversal")
+  createdBy  User?             @relation("JournalCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  postedBy   User?             @relation("JournalPostedBy", fields: [postedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  lines      JournalLine[]
+
+  @@unique([sourceType, sourceId, postingEvent], map: "journal_entries_source_event_key")
+  @@index([entryDate])
+  @@index([status, entryDate])
+  @@index([periodId])
+  @@map("journal_entries")
+}
+
+model JournalLine {
+  id             String   @id @default(uuid(7)) @db.Char(36)
+  journalEntryId String   @map("journal_entry_id") @db.Char(36)
+  lineNo         Int      @map("line_no") @db.SmallInt
+  accountId      String   @map("account_id") @db.Char(36)
+  debit          Decimal  @default(0) @db.Decimal(15, 2)
+  credit         Decimal  @default(0) @db.Decimal(15, 2)
+  description    String?  @db.VarChar(255)
+  /// Reporting dimension (revenue by vertical). Client/project dimensions arrive with their modules.
+  verticalId     String?  @map("vertical_id") @db.Char(36)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  entry    JournalEntry      @relation(fields: [journalEntryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  account  Account           @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  vertical BusinessVertical? @relation(fields: [verticalId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([journalEntryId, lineNo])
+  @@index([accountId, journalEntryId])
+  @@index([verticalId])
+  @@map("journal_lines")
 }

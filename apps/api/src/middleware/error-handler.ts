@@ -48,6 +48,18 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
       appError = new AppError(409, 'CONFLICT', 'A record with these details already exists.');
     } else if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') {
       appError = new AppError(404, 'NOT_FOUND', 'Record not found.');
+    } else if (err instanceof Error && err.message.includes('LEDGER_IMMUTABLE')) {
+      appError = new AppError(
+        409,
+        'LEDGER_IMMUTABLE',
+        'Posted ledger entries cannot be changed. Reverse the entry instead.',
+      );
+    } else if (err instanceof Error && err.message.includes('LEDGER_INTEGRITY')) {
+      appError = new AppError(
+        422,
+        'JOURNAL_UNBALANCED',
+        'The ledger rejected this entry because it is not balanced or complete.',
+      );
     } else if (hasStatus(err) && err.status === 413) {
       appError = new AppError(413, 'PAYLOAD_TOO_LARGE', 'The request body is too large.');
     } else if (hasStatus(err) && err.status === 400 && err.type === 'entity.parse.failed') {

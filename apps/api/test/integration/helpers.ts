@@ -24,8 +24,14 @@ export async function resetData(db: Db): Promise<void> {
   await db.userSession.deleteMany();
   await db.loginAttempt.deleteMany();
   await db.userTotp.deleteMany();
-  await db.userRole.deleteMany();
-  await db.user.deleteMany();
+  // Users who own ledger history cannot be deleted (posted entries are immutable by design).
+  const removable = {
+    journalsCreated: { none: {} },
+    journalsPosted: { none: {} },
+    periodsClosed: { none: {} },
+  };
+  await db.userRole.deleteMany({ where: { user: removable } });
+  await db.user.deleteMany({ where: removable });
   await db.companySettings.update({
     where: { id: 1 },
     data: { legalName: 'SHM Technologies', displayName: 'SHM Technologies', gstin: null },

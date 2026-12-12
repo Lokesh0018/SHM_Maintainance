@@ -4,6 +4,11 @@ import type { Prisma } from '../../generated/prisma/client.js';
 
 type InputJsonValue = Prisma.InputJsonValue;
 
+/** Converts a value to plain JSON for an audit snapshot (drops undefined, stringifies dates). */
+export function toAuditJson(value: unknown): InputJsonValue {
+  return JSON.parse(JSON.stringify(value ?? null)) as InputJsonValue;
+}
+
 export interface AuditEntry {
   actorUserId: string | null;
   action: string;

@@ -10,7 +10,8 @@ describe('OpenAPI document', () => {
     };
     expect(doc.openapi).toBe('3.1.0');
     for (const r of allRoutes) {
-      expect(doc.paths[r.path]?.[r.method], `${r.method} ${r.path}`).toBeDefined();
+      const path = r.path.replace(/:([A-Za-z0-9_]+)/g, '{$1}');
+      expect(doc.paths[path]?.[r.method], `${r.method} ${r.path}`).toBeDefined();
     }
   });
 });

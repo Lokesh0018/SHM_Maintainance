@@ -15,6 +15,11 @@ import {
   emailSchema,
 } from '@businessos/shared';
 import { createDb, type Tx } from '../src/lib/db.js';
+import {
+  CHART_OF_ACCOUNTS,
+  VERTICALS,
+  proposedNote,
+} from '../src/modules/ledger/chart-of-accounts.js';
 import { hashPassword } from '../src/lib/password.js';
 
 export async function seedReferenceData(tx: Tx): Promise<void> {
@@ -46,6 +51,58 @@ export async function seedReferenceData(tx: Tx): Promise<void> {
     create: { id: 1, legalName: 'SHM Technologies', displayName: 'SHM Technologies' },
     update: {},
   });
+
+  await seedChartOfAccounts(tx);
+}
+
+/**
+ * Creates missing starter accounts, role mappings and business verticals. Existing rows are
+ * never modified, so renames and renumbering done in the app are preserved.
+ */
+export async function seedChartOfAccounts(tx: Tx): Promise<void> {
+  const idByCode = new Map<string, string>();
+  for (const a of CHART_OF_ACCOUNTS) {
+    const existing = await tx.account.findUnique({ where: { code: a.code }, select: { id: true } });
+    if (existing) {
+      idByCode.set(a.code, existing.id);
+      continue;
+    }
+    const parentId = a.parent ? idByCode.get(a.parent) : undefined;
+    if (a.parent && !parentId)
+      throw new Error(`Seed order: parent ${a.parent} must precede ${a.code}`);
+    const created = await tx.account.create({
+      data: {
+        code: a.code,
+        name: a.name,
+        accountType: a.type,
+        parentId: parentId ?? null,
+        isGroup: a.group ?? false,
+        isSystem: true,
+        isCashAccount: a.cash ?? false,
+        cashFlowCategory: a.cashFlow ?? (a.cash ? 'CASH' : 'OPERATING'),
+        description: a.proposed ? proposedNote : null,
+      },
+      select: { id: true },
+    });
+    idByCode.set(a.code, created.id);
+  }
+
+  for (const a of CHART_OF_ACCOUNTS) {
+    for (const role of a.roles ?? []) {
+      const accountId = idByCode.get(a.code);
+      if (!accountId) continue;
+      const mapped = await tx.accountRoleLink.findUnique({ where: { role } });
+      if (!mapped) await tx.accountRoleLink.create({ data: { role, accountId } });
+    }
+  }
+
+  for (const v of VERTICALS) {
+    const revenueAccountId = idByCode.get(v.revenueCode);
+    if (!revenueAccountId) continue;
+    const exists = await tx.businessVertical.findUnique({ where: { key: v.key } });
+    if (!exists)
+      await tx.businessVertical.create({ data: { key: v.key, name: v.name, revenueAccountId } });
+  }
 }
 
 async function main(): Promise<void> {

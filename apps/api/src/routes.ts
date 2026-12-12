@@ -2,6 +2,7 @@ import type { AnyRoute } from './http/route.js';
 import { auditRoutes } from './modules/audit/audit.routes.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
+import { ledgerRoutes } from './modules/ledger/ledger.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
 import { systemRoutes } from './modules/system/system.routes.js';
 
@@ -12,6 +13,7 @@ export const allRoutes: readonly AnyRoute[] = [
   ...systemRoutes,
   ...settingsRoutes,
   ...auditRoutes,
+  ...ledgerRoutes,
 ];
 
 /** The only routes allowed to be public. Adding to this list needs a security review. */
