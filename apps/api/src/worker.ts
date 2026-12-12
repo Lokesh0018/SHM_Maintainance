@@ -5,6 +5,7 @@ import { createLogger } from './lib/logger.js';
 import { runRecordedJob } from './modules/jobs/job-runs.js';
 import { REMINDER_JOB, runExpiryReminders } from './modules/infrastructure/reminders.job.js';
 import { AMC_DUE_JOB, runAmcDueJob } from './modules/amc/amc-due.job.js';
+import { OPERATIONS_DUE_JOB, runOperationsDueJob } from './modules/operations-due.job.js';
 import { processDueEvents } from './modules/razorpay/events.service.js';
 import { createRazorpayGateway } from './modules/razorpay/gateway.js';
 import { SETTLEMENT_JOB } from './modules/razorpay/razorpay.routes.js';
@@ -24,6 +25,7 @@ const SYSTEM = { userId: null, meta: null };
 const JOBS: { name: string; run: () => Promise<unknown> }[] = [
   { name: REMINDER_JOB, run: () => runExpiryReminders(db, businessToday()) },
   { name: AMC_DUE_JOB, run: () => runAmcDueJob(db) },
+  { name: OPERATIONS_DUE_JOB, run: () => runOperationsDueJob(db) },
   ...(razorpay
     ? [
         {

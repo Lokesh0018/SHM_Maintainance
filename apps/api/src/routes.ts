@@ -1,6 +1,8 @@
 import type { AnyRoute } from './http/route.js';
 import { amcRoutes } from './modules/amc/amc.routes.js';
 import { razorpayRoutes } from './modules/razorpay/razorpay.routes.js';
+import { costRoutes } from './modules/costs/costs.routes.js';
+import { operationsRoutes } from './modules/operations.routes.js';
 import { auditRoutes } from './modules/audit/audit.routes.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
@@ -36,6 +38,8 @@ export const allRoutes: readonly AnyRoute[] = [
   ...attachmentRoutes,
   ...amcRoutes,
   ...razorpayRoutes,
+  ...costRoutes,
+  ...operationsRoutes,
 ];
 
 /**
