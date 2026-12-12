@@ -167,6 +167,16 @@ Notation: **Dr** account role (amount). All amounts are rounded to 2 dp per line
 
 After all settlements, `RAZORPAY_CLEARING` should equal the sum of captured-but-unsettled payments; any other balance is a reconciliation difference surfaced in the UI.
 
+**Implementation notes (Phase 5):**
+
+- Source of money: only `subscription.charged` whose payment has `status = captured`. Each Razorpay payment ID becomes exactly one receipt (unique key on `razorpay_payments.provider_payment_id`). Amounts are converted from paise exactly (`fromPaise`).
+- A charged cycle first issues its AMC invoice (Dr AR · Cr 4010 AMC revenue · Cr GST output, dated the payment date), then records the receipt into the GATEWAY banking record of Razorpay Clearing (`INVOICE_ISSUED` and `RECEIPT_RECORDED`, as in §4.1 and §4.2). Any excess, or a second charge for an already-invoiced cycle, is held in `CUSTOMER_ADVANCES`.
+- Settlement (`RAZORPAY_SETTLEMENT` / `SETTLEMENT_POSTED`):
+  - Bank is debited with Σ credit; `GATEWAY_FEES` with Σ(fee − tax); GST on fees goes to `GATEWAY_FEES` (default, `EXPENSE`) or `GST_INPUT_IGST` (setting `INPUT_IGST`) **[ACCOUNTANT]**; Razorpay Clearing is credited with Σ amount.
+  - It posts only if every line is a recorded, not-yet-settled payment with the same amount, no debit, and `amount − fee = credit`. Razorpay's recon report gives fee and tax in paise, with tax included in fee.
+- Cash is recognised when the money reaches the bank (the settlement); Razorpay Clearing is not a cash account (the default in footnote ¹ of the chart of accounts).
+- Revenue for AMC cycles is recognised when the cycle invoice is issued, as for every invoice (§7). Deferring annual AMC revenue over the service period is an accountant decision for Phase 8.
+
 ### 4.6 Payroll (records only; no statutory computation)
 
 | Event                                                          | Entry                                                                                                                                                                 |

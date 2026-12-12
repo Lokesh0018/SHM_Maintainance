@@ -124,3 +124,23 @@ Ledger error codes: `JOURNAL_UNBALANCED` (422, details include `difference`), `P
 | POST                        | `/attachments` (multipart: `file`, `entityType`, `entityId`)           | owning module write          | Upload (≤ 15 MB; type verified from content)                             |
 | GET                         | `/attachments/:id/download`                                            | owning module read           | Download (`Content-Disposition: attachment`, `nosniff`, sandbox CSP)     |
 | DELETE                      | `/attachments/:id`                                                     | owning module write          | Soft delete (audited)                                                    |
+
+## Endpoints (Phase 5)
+
+| Method               | Path                                                      | Permission                  | Purpose                                                                         |
+| -------------------- | --------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------- |
+| GET/POST · PUT `:id` | `/maintenance/plans`                                      | `amc:read` / `amc:write`    | Plan catalogue                                                                  |
+| GET/POST             | `/maintenance/contracts`                                  | `amc:read` / `amc:write`    | List (q, status, clientId) / create                                             |
+| GET/PUT              | `/maintenance/contracts/:id`                              | read / write                | Detail (cycles, subscription, invoiced/collected/outstanding, history) / update |
+| POST                 | `/maintenance/contracts/:id/status`                       | `amc:write`                 | Pause, resume or cancel `{ status, reason }`                                    |
+| POST                 | `/maintenance/contracts/:id/bill`                         | `amc:bill`                  | Invoice the next cycle (manual billing)                                         |
+| POST                 | `/maintenance/contracts/:id/subscription`                 | `amc:subscriptions:manage`  | Create the Razorpay subscription (503 when not configured)                      |
+| GET                  | `/subscriptions` · `/subscriptions/:id/payments`          | `amc:read`                  | Subscriptions; captured payments per subscription                               |
+| POST                 | `/subscriptions/:id/sync` · `/subscriptions/:id/cancel`   | `amc:subscriptions:manage`  | Refresh from Razorpay; cancel `{ atCycleEnd, reason }`                          |
+| GET                  | `/razorpay/overview`                                      | `gateway:read`              | Configuration, Clearing reconciliation, queue counts                            |
+| PUT                  | `/razorpay/settings`                                      | `gateway:manage`            | Settlement bank account, GST-on-fee treatment                                   |
+| GET                  | `/razorpay/events?status`                                 | `gateway:read`              | Webhook events (no payloads)                                                    |
+| POST                 | `/razorpay/events/:id/retry` · `/razorpay/events/process` | `gateway:manage`            | Retry a failed event; process the queue now                                     |
+| GET                  | `/razorpay/settlements`                                   | `gateway:read`              | Settlements with problems and lines                                             |
+| POST                 | `/razorpay/settlements/fetch`                             | `gateway:manage`            | Import and reconcile one day `{ date }`                                         |
+| POST                 | `/webhooks/razorpay`                                      | HMAC signature (no session) | Razorpay webhook receiver (not in OpenAPI; raw body)                            |

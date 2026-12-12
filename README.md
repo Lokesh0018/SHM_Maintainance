@@ -2,7 +2,7 @@
 
 Internal operations, maintenance, revenue, expense and financial-control platform for **SHM Technologies**.
 
-> **Status: Phases 0–4 complete (foundation, ledger, income/expenses/banking, websites and infrastructure). Next: Phase 5 (AMC and Razorpay).**
+> **Status: Phases 0–4 complete; Phase 5 (AMC and Razorpay) code complete, real Razorpay test-mode run waiting for test keys. Next: Phase 6.**
 > BusinessOS is not statutory accounting or GST software; see [docs/ACCOUNTING_RULES.md](docs/ACCOUNTING_RULES.md).
 
 ## What it does

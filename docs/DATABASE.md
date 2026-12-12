@@ -93,17 +93,35 @@ Triggers (migration `20261212140100_document_integrity_rules`): issued invoices 
 
 Reminder windows are stored in `system_settings` under `infrastructure.reminderDays` (default 30, 15, 7, 3).
 
+## Tables (Phase 5: AMC and Razorpay)
+
+| Table                                                | Purpose                                                                      | Key constraints                                                                          |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `maintenance_plans`                                  | Plan catalogue                                                               | `name` unique; CHECK price > 0, 0 ≤ tax rate ≤ 100                                       |
+| `maintenance_contracts`                              | Customer agreements (`AMC/yy-yy/nnnnn`)                                      | CHECK agreed price > 0, end ≥ start                                                      |
+| `contract_events`                                    | Append-only contract history                                                 | triggers block UPDATE and DELETE                                                         |
+| `subscriptions`                                      | Local mirror of Razorpay subscriptions (`status_at` for out-of-order safety) | `provider_subscription_id` unique; CHECK mode, counts                                    |
+| `razorpay_plans`                                     | Razorpay plans created by BusinessOS, reused                                 | unique (mode, period, interval, amount, currency, name)                                  |
+| `subscription_billing_cycles`                        | One invoiced cycle                                                           | unique (contract, period start), (contract, cycle no), invoice, provider payment         |
+| `razorpay_events`                                    | Verified webhooks and the processing queue                                   | `event_id` unique; payload immutable (trigger); index (status, next_attempt_at)          |
+| `razorpay_payments`                                  | Captured payment → receipt                                                   | `provider_payment_id` and `payment_id` unique; immutable except settlement link          |
+| `razorpay_settlements` / `razorpay_settlement_items` | Recon report and reconciliation outcome                                      | provider settlement unique; POSTED needs a journal entry and bank; POSTED rows immutable |
+
+`bank_accounts.kind` gains `GATEWAY` (the Razorpay Clearing record, created on first use and hidden from manual banking).
+
 ## Migrations
 
-| Migration                                       | Contents                                                                                                                       |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `20261211120000_init_identity_settings_audit`   | Phase 1 tables above + CHECK constraints                                                                                       |
-| `20261212100000_ledger_foundation`              | Ledger tables, enums, indexes, RESTRICT foreign keys                                                                           |
-| `20261212100100_ledger_integrity_rules`         | Ledger CHECK constraints and immutability/balance triggers                                                                     |
-| `20261212140000_income_expenses_banking`        | Parties, invoices, bills, payments, allocations, bank accounts, transfers, statement lines                                     |
-| `20261212140100_document_integrity_rules`       | Document CHECK constraints and deletion/immutability triggers                                                                  |
-| `20261212180000_websites_infrastructure`        | Websites, domains, hosting, SSL, servers, credentials, maintenance logs, renewal history, notifications, attachments, job runs |
-| `20261212180100_infrastructure_integrity_rules` | Infrastructure CHECK constraints; append-only renewal history; notification immutability                                       |
+| Migration                                       | Contents                                                                                                                                              |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `20261211120000_init_identity_settings_audit`   | Phase 1 tables above + CHECK constraints                                                                                                              |
+| `20261212100000_ledger_foundation`              | Ledger tables, enums, indexes, RESTRICT foreign keys                                                                                                  |
+| `20261212100100_ledger_integrity_rules`         | Ledger CHECK constraints and immutability/balance triggers                                                                                            |
+| `20261212140000_income_expenses_banking`        | Parties, invoices, bills, payments, allocations, bank accounts, transfers, statement lines                                                            |
+| `20261212140100_document_integrity_rules`       | Document CHECK constraints and deletion/immutability triggers                                                                                         |
+| `20261212180000_websites_infrastructure`        | Websites, domains, hosting, SSL, servers, credentials, maintenance logs, renewal history, notifications, attachments, job runs                        |
+| `20261212180100_infrastructure_integrity_rules` | Infrastructure CHECK constraints; append-only renewal history; notification immutability                                                              |
+| `20261212200000_amc_razorpay`                   | AMC plans and contracts, contract history, subscriptions, billing cycles, Razorpay plans, events, payments and settlements; GATEWAY bank account kind |
+| `20261212200100_amc_razorpay_integrity_rules`   | AMC and Razorpay CHECK constraints; append-only contract history; immutable webhook payloads, gateway payments and posted settlements                 |
 
 ### Commands
 

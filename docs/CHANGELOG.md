@@ -4,6 +4,19 @@ All notable changes to BusinessOS are recorded here. Format based on [Keep a Cha
 
 ## [Unreleased]
 
+### Added (Phase 5, 2026-12-12)
+
+- Maintenance plans and AMC contracts with billing cycles invoiced once each, and collected/outstanding amounts taken from receipts.
+- Razorpay subscriptions (official SDK, test mode): hosted authorisation link, sync, cancel; plans reused.
+- Signed webhook receiver (raw body, HMAC, dedupe by event ID, immutable payloads) with a retrying queue processed by the worker.
+- Exactly-once receipts into Razorpay Clearing from captured charges; failure counting and notifications; out-of-order protection.
+- Settlement import and reconciliation with automatic posting only when fully matched; Razorpay page with the Clearing difference.
+- AMC due-date and contract-ending reminders; expiry of ended contracts.
+
+### Fixed (Phase 5)
+
+- Contract form client picker searches the server instead of listing the first 100 clients.
+
 ### Added (Phase 4, 2026-12-12)
 
 - Websites with multiple domains, hosting services, SSL certificates and servers; maintenance logs; append-only renewal history.

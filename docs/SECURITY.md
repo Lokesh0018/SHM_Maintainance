@@ -82,12 +82,20 @@ Status: **Threat model and planned controls (Phase 0).** Each control is marked 
 - Served with `Content-Type` from stored metadata and `X-Content-Type-Options: nosniff`; never from a public path.
 - Malware scanning (ClamAV) is an optional Phase 9 item.
 
-### 3.8 Razorpay webhook (Phase 5)
+### 3.8 Razorpay webhook (Phase 5, implemented)
 
 - Dedicated route mounted **before** JSON parsing with `express.raw({ type: 'application/json', limit: '256kb' })`.
 - HMAC-SHA256 of the exact raw body with the webhook secret, compared in constant time (`crypto.timingSafeEqual`) to the signature header. Exact header and event names are re-verified against the official docs before coding.
 - Valid events are stored with a unique provider event ID, then acknowledged with 2xx quickly; processing happens in the worker. Invalid signature → 400, nothing stored except a rate-limited security log line.
 - Payment state is always confirmed from the verified event or a server-side API fetch, never from frontend callbacks.
+- **As built:**
+  - The route is mounted outside the route registry (raw body), so it is not in `PUBLIC_ROUTE_ALLOWLIST`. It accepts any content type as raw bytes, reads no cookie or session, and has its own 600/min limiter.
+  - Without `RAZORPAY_WEBHOOK_SECRET` it returns 503.
+  - A malformed signature (not 64 hex characters) is rejected before the comparison.
+  - `x-razorpay-event-id` must match `[A-Za-z0-9_.:-]{1,64}`.
+  - DB triggers make `razorpay_events` payloads immutable and undeletable.
+  - `GET /razorpay/events` never returns payloads.
+- **Credentials:** live keys are refused at startup unless `RAZORPAY_MODE=live` and `RAZORPAY_LIVE_APPROVED=true`, and the key ID prefix must match the mode. The UI shows only a masked key ID.
 
 ### 3.9 Logging and audit (Phase 1 / Phase 2)
 

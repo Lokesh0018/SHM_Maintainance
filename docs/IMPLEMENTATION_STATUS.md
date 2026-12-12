@@ -1,21 +1,94 @@
 # BusinessOS — Implementation Status
 
-Last updated: 2026-12-12 (Phase 4)
+Last updated: 2026-12-12 (Phase 5)
 
-| Phase | Name                                       | Status        | Gate                                                 |
-| ----- | ------------------------------------------ | ------------- | ---------------------------------------------------- |
-| 0     | Repository audit and implementation plan   | ☑ Complete    | Reviewed; owner said to continue                     |
-| 1     | Foundation and application shell           | ☑ Complete    | Gate passed 2026-12-12                               |
-| 2     | Accounting foundation                      | ☑ Complete    | Gate passed 2026-12-12 · D5 before real data         |
-| 3     | Income, expenses, core finance UI          | ☑ Complete    | Gate passed 2026-12-12 · D6, D7 before real invoices |
-| 4     | Website and infrastructure                 | ☑ Complete    | Gate passed 2026-12-12                               |
-| 5     | AMC and Razorpay                           | ☐ Not started | D12 test credentials                                 |
-| 6     | Projects, marketing, training              | ☐ Not started |                                                      |
-| 7     | Sales, purchases, employees, subscriptions | ☐ Not started |                                                      |
-| 8     | Reports, exports, automation               | ☐ Not started |                                                      |
-| 9     | Production hardening and release           | ☐ Not started | D13–D15                                              |
+| Phase | Name                                       | Status          | Gate                                                 |
+| ----- | ------------------------------------------ | --------------- | ---------------------------------------------------- |
+| 0     | Repository audit and implementation plan   | ☑ Complete      | Reviewed; owner said to continue                     |
+| 1     | Foundation and application shell           | ☑ Complete      | Gate passed 2026-12-12                               |
+| 2     | Accounting foundation                      | ☑ Complete      | Gate passed 2026-12-12 · D5 before real data         |
+| 3     | Income, expenses, core finance UI          | ☑ Complete      | Gate passed 2026-12-12 · D6, D7 before real invoices |
+| 4     | Website and infrastructure                 | ☑ Complete      | Gate passed 2026-12-12                               |
+| 5     | AMC and Razorpay                           | ◐ Code complete | Real test-mode run waits for keys (D12)              |
+| 6     | Projects, marketing, training              | ☐ Not started   |                                                      |
+| 7     | Sales, purchases, employees, subscriptions | ☐ Not started   |                                                      |
+| 8     | Reports, exports, automation               | ☐ Not started   |                                                      |
+| 9     | Production hardening and release           | ☐ Not started   | D13–D15                                              |
 
 Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLAN.md#4-decisions-that-need-the-owner-or-accountant).
+
+---
+
+## Phase 5: AMC and Razorpay recurring payments
+
+**Status:** ◐ code complete and verified against MySQL with a stand-in Razorpay client and correctly signed webhooks. **Still open:** creating a subscription against the real Razorpay test API, which needs the owner's test keys (D12). Live mode stays off until the owner approves it.
+
+### Delivered
+
+- **Maintenance plans** (monthly, quarterly, annual; price before GST, GST type and rate) and **contracts** (client, optional website, agreed price fixed per contract, start/end dates, auto-renew preference, billing method). Contract numbers look like `AMC/26-27/00001`.
+- **Billing cycles:** each cycle is invoiced once (unique on contract and period start) as an AMC-line invoice with GST. Manual contracts are billed with "Invoice next cycle" up to 30 days before the cycle starts. Razorpay contracts are invoiced automatically when a charge is captured.
+- **Collected and outstanding** amounts come from the cycle invoices and receipts, never from the subscription status. The UI states that autopay status is the mandate, not money.
+- **Razorpay subscriptions** use the official SDK (`razorpay` 2.9.8). Plans are reused for the same period, amount and name. The subscription returns a hosted authorisation link for the customer, and supports sync (to recover missed webhooks) and cancel (now or at cycle end).
+- **Webhook** `POST /api/v1/webhooks/razorpay`:
+  - takes the raw body (256 KB cap) before JSON parsing, with its own rate limit and no cookies or session;
+  - verifies HMAC-SHA256 of the exact raw body in constant time;
+  - dedupes by `x-razorpay-event-id`;
+  - stores the verified payload, which DB triggers make immutable;
+  - replies 200 quickly.
+- **Reliable processing:**
+  - The event table is the queue: claimed with `FOR UPDATE SKIP LOCKED`, polled by the worker every 15 seconds and also processed right after arrival.
+  - Failures retry with backoff (1 minute to 12 hours). After 8 attempts an event is DEAD, raises a critical notification and can be retried manually.
+- **Exactly-once money:**
+  - Receipts come only from `subscription.charged` with a payment whose status is `captured`.
+  - Each receipt is unique per Razorpay payment ID, so a payment replayed under a new event ID is ignored.
+  - A charge for a cycle that was already invoiced becomes a customer advance and raises a warning.
+  - Status changes are applied only if newer than the stored state, so out-of-order events cannot roll it back.
+- **Failure handling:** `subscription.pending` and `subscription.halted` increase the failed-charge count, store the reason, and add a notification and a history entry. No receipt is created.
+- **Settlement reconciliation:**
+  - The recon report is imported hourly (last 4 days, idempotent) or on demand.
+  - A settlement posts only when every line matches a recorded payment and the amount equals fee plus credit. The posting is Dr bank net, Dr gateway fees, Dr GST on fee (expense or input IGST, a setting) and Cr Razorpay Clearing gross.
+  - Anything else stays "Needs review" with the reason shown on each line.
+  - The Razorpay page shows the Clearing ledger balance against captured-but-unsettled payments, and the difference between them.
+- **Safety:**
+  - Live keys are refused unless `RAZORPAY_MODE=live` and `RAZORPAY_LIVE_APPROVED=true`, and the key prefix must match the mode.
+  - Razorpay receipts cannot be voided, and the clearing account cannot be used for manual receipts, transfers or statements.
+  - Raw payloads are never sent to the browser.
+- **Housekeeping job:** manual cycles due within 7 days and contracts ending within 30 days raise one notification each. Contracts past their end date with no live mandate become EXPIRED.
+
+### Acceptance criteria
+
+| Criterion                                                     | Evidence                                                                                                                                                                                                |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Test-mode subscription can be created                         | Integration test with the stand-in client: subscription created in test mode with an authorisation link, plan reused, second mandate refused. **The real Razorpay test API call waits for keys (D12).** |
+| Webhook signatures are verified                               | Unit tests for the HMAC check; integration tests reject missing, forged and wrong-secret signatures and store nothing; 413 over 256 KB; 503 without a secret                                            |
+| Duplicate events do not duplicate receipts or journal entries | Integration: the same event ID is stored once; the same payment under a new event ID is ignored; one receipt and one journal entry; re-importing a settlement does not post twice                       |
+| Failed events do not create successful receipts               | Integration: `subscription.pending` and a `subscription.charged` with a failed payment create no receipt; the failure is counted and notified                                                           |
+| Active subscription does not imply collected payment          | Integration: authenticated, then active, gives collected ₹0 and no invoice or receipt; E2E checks the UI wording                                                                                        |
+| Reconciliation differences are visible                        | Integration: unknown payment and amount mismatch show NEEDS_REVIEW with reasons; Clearing difference stays ₹0.00; the Razorpay page shows them (screenshot reviewed)                                    |
+
+### Commands executed and results
+
+| Command                                    | Result                                                                                                     |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `prisma migrate deploy` (dev and test)     | ✅ 2 new migrations; no drift                                                                              |
+| `pnpm -r test`                             | ✅ shared 33, api 171, web 14                                                                              |
+| `pnpm test:integration`                    | ✅ 81 passed (17 new)                                                                                      |
+| `pnpm test:e2e`                            | ✅ 13 passed, 5 skipped by design (workflow specs are desktop-only); new AMC workflow and screens reviewed |
+| `pnpm lint`, typecheck, `prettier --check` | ✅ clean                                                                                                   |
+
+### Issues found and fixed
+
+- Razorpay timestamps have one-second precision, so a new subscription stamped in milliseconds made same-second webhooks look stale. States BusinessOS observes itself are now stamped at the start of the second.
+- Failed events only recorded "The request is invalid." They now include the field messages (for example "This client is archived.").
+- The contract form listed only the first 100 clients. It now searches on the server.
+
+### Known limitations
+
+- **The same 100-client limit still affects the invoice, receipt and website forms** (Phases 3–4). It will be fixed with one shared searchable party picker in Phase 7. Until then, start invoices and receipts from the client's page.
+- Settlement lines other than payments (refunds, adjustments, transfers) are not posted automatically. The settlement stays "Needs review" until it is entered as a journal.
+- Refunds through Razorpay are not built yet. A captured receipt cannot be voided by design.
+- Pausing and resuming at Razorpay is not offered (Razorpay must enable it per account). Contracts can be paused locally once autopay is cancelled.
+- GST on gateway fees defaults to expense. Claiming input IGST is a setting to confirm with the accountant.
 
 ---
 
