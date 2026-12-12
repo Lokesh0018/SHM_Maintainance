@@ -1,4 +1,4 @@
-import { ChevronRight, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { ChevronRight, Menu } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation, useMatches } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -68,25 +68,13 @@ export function AppShell() {
           collapsed ? 'w-[68px]' : 'w-60',
         )}
       >
-        <Brand collapsed={collapsed} />
-        <div className="mt-2 flex-1 overflow-y-auto">
+        <Brand
+          collapsed={collapsed}
+          onExpand={() => setCollapsed(false)}
+          onCollapse={() => setCollapsed(true)}
+        />
+        <div className="no-scrollbar mt-2 flex-1 overflow-y-auto pb-3">
           <SidebarNav user={user} collapsed={collapsed} />
-        </div>
-        <div className={cn('border-t border-white/10 p-3', collapsed && 'flex justify-center')}>
-          <button
-            type="button"
-            onClick={() => setCollapsed((c) => !c)}
-            className="flex h-8 items-center gap-2 rounded-md px-2 text-xs text-white/60 hover:bg-white/6 hover:text-white"
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-expanded={!collapsed}
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="size-4" />
-            ) : (
-              <PanelLeftClose className="size-4" />
-            )}
-            {!collapsed && 'Collapse'}
-          </button>
         </div>
       </aside>
 
@@ -96,7 +84,7 @@ export function AppShell() {
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <SheetDescription className="sr-only">Main navigation for BusinessOS</SheetDescription>
           <Brand collapsed={false} />
-          <div className="mt-2 flex-1 overflow-y-auto">
+          <div className="no-scrollbar mt-2 flex-1 overflow-y-auto pb-3">
             <SidebarNav user={user} collapsed={false} onNavigate={() => setMobileOpen(false)} />
           </div>
         </SheetContent>

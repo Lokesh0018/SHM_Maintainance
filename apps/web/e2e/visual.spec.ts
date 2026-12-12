@@ -74,4 +74,22 @@ test('capture key screens', async ({ page }, info) => {
   await page.goto('/notifications');
   await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
   await shot('notifications');
+
+  await page.goto('/amc/plans');
+  await expect(page.getByRole('heading', { name: 'Maintenance Plans' })).toBeVisible();
+  await shot('amc-plans');
+
+  await page.goto('/amc/contracts?status=');
+  await expect(page.getByRole('heading', { name: 'AMC Contracts' })).toBeVisible();
+  await shot('amc-contracts');
+  const first = page.getByRole('link', { name: /^AMC\// }).first();
+  if (await first.isVisible()) {
+    await first.click();
+    await expect(page.getByText('Billing cycles')).toBeVisible();
+    await shot('amc-contract');
+  }
+
+  await page.goto('/finance/razorpay');
+  await expect(page.getByRole('heading', { name: 'Razorpay', exact: true })).toBeVisible();
+  await shot('razorpay');
 });

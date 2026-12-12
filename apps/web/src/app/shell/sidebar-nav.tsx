@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { NavLink } from 'react-router';
 import type { SessionUser } from '@businessos/shared';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -70,19 +71,57 @@ export function SidebarNav({
   );
 }
 
-export function Brand({ collapsed }: { collapsed: boolean }) {
+/**
+ * Sidebar header. With `onExpand`/`onCollapse` it doubles as the sidebar toggle:
+ * when collapsed the logo expands the sidebar; when expanded an X collapses it.
+ */
+export function Brand({
+  collapsed,
+  onExpand,
+  onCollapse,
+}: {
+  collapsed: boolean;
+  onExpand?: () => void;
+  onCollapse?: () => void;
+}) {
+  const logo = (
+    <img
+      src="/brand/logo.webp"
+      alt={onExpand && collapsed ? '' : 'SHM Technologies'}
+      className="size-8 shrink-0 rounded-full bg-white"
+    />
+  );
   return (
     <div className={cn('flex h-14 items-center gap-2.5 px-4', collapsed && 'justify-center px-0')}>
-      <img
-        src="/brand/logo.webp"
-        alt="SHM Technologies"
-        className="size-8 shrink-0 rounded-full bg-white"
-      />
+      {collapsed && onExpand ? (
+        <button
+          type="button"
+          onClick={onExpand}
+          className="rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          aria-label="Expand sidebar"
+          aria-expanded={false}
+        >
+          {logo}
+        </button>
+      ) : (
+        logo
+      )}
       {!collapsed && (
-        <div className="min-w-0 leading-tight">
+        <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate text-sm font-semibold text-white">BusinessOS</p>
           <p className="truncate text-[11px] text-white/55">SHM Technologies</p>
         </div>
+      )}
+      {!collapsed && onCollapse && (
+        <button
+          type="button"
+          onClick={onCollapse}
+          className="flex size-7 shrink-0 items-center justify-center rounded-md text-white/60 hover:bg-white/6 hover:text-white"
+          aria-label="Collapse sidebar"
+          aria-expanded
+        >
+          <X className="size-4" />
+        </button>
       )}
     </div>
   );

@@ -10,6 +10,9 @@ import {
   CalendarClock,
   Wrench,
   Bell,
+  ClipboardList,
+  FileSignature,
+  Repeat,
   HandCoins,
   Hourglass,
   Landmark,
@@ -106,6 +109,23 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
+    label: 'AMC & Subscriptions',
+    items: [
+      {
+        label: 'Contracts',
+        to: '/amc/contracts',
+        icon: FileSignature,
+        permission: PERMISSIONS.AMC_READ,
+      },
+      {
+        label: 'Maintenance Plans',
+        to: '/amc/plans',
+        icon: ClipboardList,
+        permission: PERMISSIONS.AMC_READ,
+      },
+    ],
+  },
+  {
     label: 'Banking',
     items: [
       {
@@ -125,6 +145,12 @@ export const NAV_SECTIONS: NavSection[] = [
         to: '/finance/transfers',
         icon: ArrowLeftRight,
         permission: PERMISSIONS.BANKING_READ,
+      },
+      {
+        label: 'Razorpay',
+        to: '/finance/razorpay',
+        icon: Repeat,
+        permission: PERMISSIONS.GATEWAY_READ,
       },
     ],
   },

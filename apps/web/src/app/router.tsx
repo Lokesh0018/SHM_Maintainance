@@ -122,6 +122,21 @@ const financeRoutes: RouteObject[] = [
   page('cash', 'Cash Receipts & Payments', P.REPORTS_READ, () =>
     import('@/features/reports/cash-report-page').then((m) => m.CashReportPage),
   ),
+  page('razorpay', 'Razorpay', P.GATEWAY_READ, () =>
+    import('@/features/razorpay/razorpay-page').then((m) => m.RazorpayPage),
+  ),
+];
+
+const amcRoutes: RouteObject[] = [
+  page('contracts', 'Contracts', P.AMC_READ, () =>
+    import('@/features/amc/contracts-page').then((m) => m.ContractsPage),
+  ),
+  page('contracts/:id', 'Contract', P.AMC_READ, () =>
+    import('@/features/amc/contract-page').then((m) => m.ContractPage),
+  ),
+  page('plans', 'Maintenance Plans', P.AMC_READ, () =>
+    import('@/features/amc/plans-page').then((m) => m.PlansPage),
+  ),
 ];
 
 const infrastructureRoutes: RouteObject[] = [
@@ -215,6 +230,11 @@ export const router = createBrowserRouter([
               { index: true, element: <Navigate to="websites" replace /> },
               ...infrastructureRoutes,
             ],
+          },
+          {
+            path: 'amc',
+            handle: crumb('AMC'),
+            children: [{ index: true, element: <Navigate to="contracts" replace /> }, ...amcRoutes],
           },
           page('notifications', 'Notifications', P.NOTIFICATIONS_READ, () =>
             import('@/features/notifications/notifications-page').then((m) => m.NotificationsPage),
