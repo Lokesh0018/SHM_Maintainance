@@ -35,11 +35,11 @@ test('admin signs in, navigates and signs out', async ({ page, isMobile }) => {
   // Navigate via the sidebar (desktop) or drawer (mobile).
   if (isMobile) {
     await page.getByRole('button', { name: 'Open navigation' }).click();
-    await page.getByRole('dialog').getByRole('link', { name: 'Overview' }).click();
+    await page.getByRole('dialog').getByRole('link', { name: 'Dashboard' }).click();
   } else {
     await page
       .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name: 'Overview' })
+      .getByRole('link', { name: 'Dashboard' })
       .click();
   }
   await expect(page.getByText('System status')).toBeVisible();
