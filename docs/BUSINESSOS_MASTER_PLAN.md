@@ -1,12 +1,12 @@
 # BusinessOS — Master Plan
 
-| | |
-|---|---|
-| Product | BusinessOS, an internal operations and financial-control platform |
-| Company | SHM Technologies |
+|                         |                                                                                                                                     |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Product                 | BusinessOS, an internal operations and financial-control platform                                                                   |
+| Company                 | SHM Technologies                                                                                                                    |
 | Normative specification | [`/BusinessOS_Master_Development_Prompt_and_Phase_Plan.md`](../BusinessOS_Master_Development_Prompt_and_Phase_Plan.md) (the "Spec") |
-| Plan version | 0.1 (Phase 0), 2026-12-11 |
-| Current phase | **Phase 0: complete, awaiting owner review** |
+| Plan version            | 0.1 (Phase 0), 2026-12-11                                                                                                           |
+| Current phase           | **Phase 1: code complete; DB-backed verification blocked on D1**                                                                    |
 
 This document turns the Spec into an executable plan. Where this plan and the Spec disagree, the Spec wins unless a deviation is recorded in [§6 Documented deviations](#6-documented-deviations-from-the-spec).
 
@@ -22,17 +22,17 @@ Companion documents:
 
 ## 1. Repository audit (Phase 0 findings)
 
-| Item | Finding |
-|---|---|
-| Existing files | Only the Spec (`BusinessOS_Master_Development_Prompt_and_Phase_Plan.md`). No application code, so nothing needed preserving or migrating. |
-| Git | Not a repository at audit time. `git init -b main` was run in Phase 0. **No commits have been made**; the first commit waits for owner approval. |
-| Node.js | v24.16.0 (Active LTS line). Pinned via `.nvmrc` = `24`. |
-| Package managers | npm 11.13.0, pnpm 11.5.3, corepack 0.35.0. Yarn is not installed. |
-| MySQL | MySQL Community Server **8.0.43** running as Windows service `MySQL80` on port 3306. The `mysql` CLI is installed at `C:\Program Files\MySQL\MySQL Server 8.0\bin\` but is **not on PATH**. No application database or user exists yet. |
-| MySQL bind | Listening on `0.0.0.0:3306` (all interfaces). Fine for a dev workstation behind a firewall; production must bind privately (see SECURITY.md). |
-| Docker | Not installed. Plan does not depend on Docker for local development. |
-| Python | 3.11.9 (not required by the app). |
-| OS | Windows 11; scripts must work in PowerShell and Git Bash. CI and production are expected to be Linux. |
+| Item             | Finding                                                                                                                                                                                                                                 |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Existing files   | Only the Spec (`BusinessOS_Master_Development_Prompt_and_Phase_Plan.md`). No application code, so nothing needed preserving or migrating.                                                                                               |
+| Git              | Not a repository at audit time. `git init -b main` was run in Phase 0. **No commits have been made**; the first commit waits for owner approval.                                                                                        |
+| Node.js          | v24.16.0 (Active LTS line). Pinned via `.nvmrc` = `24`.                                                                                                                                                                                 |
+| Package managers | npm 11.13.0, pnpm 11.5.3, corepack 0.35.0. Yarn is not installed.                                                                                                                                                                       |
+| MySQL            | MySQL Community Server **8.0.43** running as Windows service `MySQL80` on port 3306. The `mysql` CLI is installed at `C:\Program Files\MySQL\MySQL Server 8.0\bin\` but is **not on PATH**. No application database or user exists yet. |
+| MySQL bind       | Listening on `0.0.0.0:3306` (all interfaces). Fine for a dev workstation behind a firewall; production must bind privately (see SECURITY.md).                                                                                           |
+| Docker           | Not installed. Plan does not depend on Docker for local development.                                                                                                                                                                    |
+| Python           | 3.11.9 (not required by the app).                                                                                                                                                                                                       |
+| OS               | Windows 11; scripts must work in PowerShell and Git Bash. CI and production are expected to be Linux.                                                                                                                                   |
 
 **Prerequisite gap blocking Phase 1:** a MySQL application user and databases. A bootstrap script is provided at [`scripts/db/dev-bootstrap.sql`](../scripts/db/dev-bootstrap.sql); the owner runs it once with the root account (see README).
 
@@ -44,41 +44,41 @@ BusinessOS is a **modular monolith** in which every operational module (clients,
 
 The system must keep the following apart and never conflate them:
 
-| Concept | Is not |
-|---|---|
-| Cash received/paid (bank/cash account movement) | Revenue/expense |
-| Recognized revenue/expense (accrual P&L) | Invoice totals or bank movements |
-| Invoice issued | Payment received |
-| Vendor bill recorded | Bill paid |
-| Purchase order | Expense |
-| Active subscription | Collected cash or earned revenue |
-| Lead/quotation/pipeline | Revenue |
-| Contract value | Earned revenue |
-| Client advertising funds | Company revenue (they are a liability) |
-| Internal bank transfer | Income or expense |
+| Concept                                         | Is not                                 |
+| ----------------------------------------------- | -------------------------------------- |
+| Cash received/paid (bank/cash account movement) | Revenue/expense                        |
+| Recognized revenue/expense (accrual P&L)        | Invoice totals or bank movements       |
+| Invoice issued                                  | Payment received                       |
+| Vendor bill recorded                            | Bill paid                              |
+| Purchase order                                  | Expense                                |
+| Active subscription                             | Collected cash or earned revenue       |
+| Lead/quotation/pipeline                         | Revenue                                |
+| Contract value                                  | Earned revenue                         |
+| Client advertising funds                        | Company revenue (they are a liability) |
+| Internal bank transfer                          | Income or expense                      |
 
 ---
 
 ## 3. Assumptions (safe, reversible defaults until the owner confirms)
 
-| # | Assumption | Default chosen | Reversible? |
-|---|---|---|---|
-| A1 | Single legal entity | One company, one set of books. Schema has a `company_settings` row, not multi-tenant. | Yes, by adding an entity key later |
-| A2 | Financial year | 1 Apr – 31 Mar; monthly accounting periods | Configurable |
-| A3 | Base currency | INR only. Foreign-currency software bills are recorded at the INR amount actually charged, with the original amount and currency kept as reference fields. No FX revaluation. | Yes |
-| A4 | Money storage | `DECIMAL(15,2)` for amounts, `DECIMAL(7,4)` for rates, `DECIMAL(12,3)` for quantities. Arithmetic with `decimal.js` (Prisma `Decimal`). Money travels over JSON as **strings**. | N/A (design rule) |
-| A5 | Rounding | Half-up to 2 dp per line, tax computed per line then summed. Invoice total = sum of rounded lines. No paise round-off to rupee unless enabled. | Configurable (policy flag) |
-| A6 | Revenue recognition (initial) | Recognize on **invoice issue date** for all verticals. Deferred revenue for annual AMC and milestone percentage-of-completion are **designed for but disabled** until accountant approval (see ACCOUNTING_RULES §7). | Yes, via a policy setting and adjustment entries |
-| A7 | GST | Tax engine supports configurable tax rates with CGST/SGST/IGST components posting to separate liability accounts. **No GST is applied** until GSTIN and treatment are confirmed (Spec Part M #1, #5). | Yes |
-| A8 | Document numbering | Per document type, per financial year, gap-free sequence from a locked counter row. Default invoice format `SHM/26-27/00001` (15 characters, which fits the GST invoice serial limit of 16 characters). | Configurable prefix/format |
-| A9 | Overpayment | The excess of a receipt over allocated invoices stays as an **unallocated customer credit** posted to *Customer Advances* (liability) and can be allocated or refunded later. | Yes |
-| A10 | Fixed assets | Equipment purchases above a configurable threshold are flagged for capitalization. Depreciation is **not** automated until policy is approved. | Yes |
-| A11 | Payroll | Salary records and payments only. No statutory computation (PF/ESI/PT/TDS) is claimed. | N/A |
-| A12 | Users | One Super Admin. The schema includes `roles`/`permissions` from day one so more users can be added without migration rework; enforcement is permission-based even with one user. | Yes |
-| A13 | Email | Provider-agnostic SMTP adapter. Emails are disabled until a provider and sender domain are confirmed; in-app notifications work regardless. | Yes |
-| A14 | File storage | Local private directory in development; S3-compatible private object storage in production via a storage-provider interface. | Yes |
-| A15 | Background jobs | DB-backed job queue in MySQL (`SELECT … FOR UPDATE SKIP LOCKED`), with no Redis dependency. A separate worker process from the same codebase. | Yes; can move to BullMQ/Redis later |
-| A16 | Primary keys | UUIDv7 stored as `CHAR(36)`: time-ordered for index locality and not enumerable. Human-facing numbers (invoice no., entry no.) are separate unique columns. | Costly to change later, so confirm early |
+| #   | Assumption                    | Default chosen                                                                                                                                                                                                       | Reversible?                                      |
+| --- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| A1  | Single legal entity           | One company, one set of books. Schema has a `company_settings` row, not multi-tenant.                                                                                                                                | Yes, by adding an entity key later               |
+| A2  | Financial year                | 1 Apr – 31 Mar; monthly accounting periods                                                                                                                                                                           | Configurable                                     |
+| A3  | Base currency                 | INR only. Foreign-currency software bills are recorded at the INR amount actually charged, with the original amount and currency kept as reference fields. No FX revaluation.                                        | Yes                                              |
+| A4  | Money storage                 | `DECIMAL(15,2)` for amounts, `DECIMAL(7,4)` for rates, `DECIMAL(12,3)` for quantities. Arithmetic with `decimal.js` (Prisma `Decimal`). Money travels over JSON as **strings**.                                      | N/A (design rule)                                |
+| A5  | Rounding                      | Half-up to 2 dp per line, tax computed per line then summed. Invoice total = sum of rounded lines. No paise round-off to rupee unless enabled.                                                                       | Configurable (policy flag)                       |
+| A6  | Revenue recognition (initial) | Recognize on **invoice issue date** for all verticals. Deferred revenue for annual AMC and milestone percentage-of-completion are **designed for but disabled** until accountant approval (see ACCOUNTING_RULES §7). | Yes, via a policy setting and adjustment entries |
+| A7  | GST                           | Tax engine supports configurable tax rates with CGST/SGST/IGST components posting to separate liability accounts. **No GST is applied** until GSTIN and treatment are confirmed (Spec Part M #1, #5).                | Yes                                              |
+| A8  | Document numbering            | Per document type, per financial year, gap-free sequence from a locked counter row. Default invoice format `SHM/26-27/00001` (15 characters, which fits the GST invoice serial limit of 16 characters).              | Configurable prefix/format                       |
+| A9  | Overpayment                   | The excess of a receipt over allocated invoices stays as an **unallocated customer credit** posted to _Customer Advances_ (liability) and can be allocated or refunded later.                                        | Yes                                              |
+| A10 | Fixed assets                  | Equipment purchases above a configurable threshold are flagged for capitalization. Depreciation is **not** automated until policy is approved.                                                                       | Yes                                              |
+| A11 | Payroll                       | Salary records and payments only. No statutory computation (PF/ESI/PT/TDS) is claimed.                                                                                                                               | N/A                                              |
+| A12 | Users                         | One Super Admin. The schema includes `roles`/`permissions` from day one so more users can be added without migration rework; enforcement is permission-based even with one user.                                     | Yes                                              |
+| A13 | Email                         | Provider-agnostic SMTP adapter. Emails are disabled until a provider and sender domain are confirmed; in-app notifications work regardless.                                                                          | Yes                                              |
+| A14 | File storage                  | Local private directory in development; S3-compatible private object storage in production via a storage-provider interface.                                                                                         | Yes                                              |
+| A15 | Background jobs               | DB-backed job queue in MySQL (`SELECT … FOR UPDATE SKIP LOCKED`), with no Redis dependency. A separate worker process from the same codebase.                                                                        | Yes; can move to BullMQ/Redis later              |
+| A16 | Primary keys                  | UUIDv7 stored as `CHAR(36)`: time-ordered for index locality and not enumerable. Human-facing numbers (invoice no., entry no.) are separate unique columns.                                                          | Costly to change later, so confirm early         |
 
 ---
 
@@ -86,33 +86,33 @@ The system must keep the following apart and never conflate them:
 
 ### 4.1 Needed before Phase 1 starts
 
-| # | Decision | Recommendation |
-|---|---|---|
-| D1 | Create the MySQL dev user and databases by running `scripts/db/dev-bootstrap.sql` as root (you choose the password). | Required; Phase 1 cannot run migrations without it. |
-| D2 | Package manager and workspace layout: **pnpm workspaces** monorepo (`apps/api`, `apps/web`, `packages/shared`). | Recommended (pnpm is already installed; strict dependency isolation). |
-| D3 | Approve the first Git commit of Phase 0 docs, and say whether a remote (GitHub, private) should be configured. | Commit locally now; add a private remote when ready. |
-| D4 | TOTP two-factor auth: build in Phase 1 (with login) or Phase 9 (hardening)? | **Phase 1**: it's a single admin account controlling all company finances, and the cost is small. |
+| #   | Decision                                                                                                             | Recommendation                                                                                    |
+| --- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| D1  | Create the MySQL dev user and databases by running `scripts/db/dev-bootstrap.sql` as root (you choose the password). | Required; Phase 1 cannot run migrations without it.                                               |
+| D2  | Package manager and workspace layout: **pnpm workspaces** monorepo (`apps/api`, `apps/web`, `packages/shared`).      | Recommended (pnpm is already installed; strict dependency isolation).                             |
+| D3  | Approve the first Git commit of Phase 0 docs, and say whether a remote (GitHub, private) should be configured.       | Commit locally now; add a private remote when ready.                                              |
+| D4  | TOTP two-factor auth: build in Phase 1 (with login) or Phase 9 (hardening)?                                          | **Phase 1**: it's a single admin account controlling all company finances, and the cost is small. |
 
 ### 4.2 Needed before Phase 2/3 (accounting) is used with real data
 
-| # | Decision |
-|---|---|
-| D5 | Approve the starter chart of accounts plus the proposed additional accounts in ACCOUNTING_RULES §2 (Customer Advances, Deferred Revenue, GST Input Credit, TDS, Gateway Fees, Opening Balance Equity, Retained Earnings, etc.). |
-| D6 | Is SHM GST-registered? Provide GSTIN, state code and registered address (Spec Part M #1). This determines whether invoices carry GST from Phase 3. |
-| D7 | Invoice and other document number format (default `SHM/26-27/00001`). |
-| D8 | Opening balances date and figures (cash, bank, receivables, payables, assets, liabilities, equity). |
-| D9 | Revenue recognition policy for annual AMC, milestones and training (default A6 until confirmed). |
-| D10 | Treatment of client advertising funds (default: *Client Funds Held* liability). |
-| D11 | Capitalization threshold and depreciation policy. |
+| #   | Decision                                                                                                                                                                                                                        |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D5  | Approve the starter chart of accounts plus the proposed additional accounts in ACCOUNTING_RULES §2 (Customer Advances, Deferred Revenue, GST Input Credit, TDS, Gateway Fees, Opening Balance Equity, Retained Earnings, etc.). |
+| D6  | Is SHM GST-registered? Provide GSTIN, state code and registered address (Spec Part M #1). This determines whether invoices carry GST from Phase 3.                                                                              |
+| D7  | Invoice and other document number format (default `SHM/26-27/00001`).                                                                                                                                                           |
+| D8  | Opening balances date and figures (cash, bank, receivables, payables, assets, liabilities, equity).                                                                                                                             |
+| D9  | Revenue recognition policy for annual AMC, milestones and training (default A6 until confirmed).                                                                                                                                |
+| D10 | Treatment of client advertising funds (default: _Client Funds Held_ liability).                                                                                                                                                 |
+| D11 | Capitalization threshold and depreciation policy.                                                                                                                                                                               |
 
 ### 4.3 Needed before Phase 5 / Phase 9
 
-| # | Decision |
-|---|---|
-| D12 | Razorpay **test-mode** key ID/secret and webhook secret (never committed; provided via `.env`). |
+| #   | Decision                                                                                         |
+| --- | ------------------------------------------------------------------------------------------------ |
+| D12 | Razorpay **test-mode** key ID/secret and webhook secret (never committed; provided via `.env`).  |
 | D13 | Production host: Hostinger VPS or another provider, OS version, domain/subdomain for BusinessOS. |
-| D14 | Backup destination (off-server object storage) and retention. |
-| D15 | Email provider and sender domain. |
+| D14 | Backup destination (off-server object storage) and retention.                                    |
+| D15 | Email provider and sender domain.                                                                |
 | D16 | Whether bank statement import is required in the first release (default: CSV import in Phase 8). |
 
 ---
@@ -122,7 +122,7 @@ The system must keep the following apart and never conflate them:
 Status legend: ☐ not started · ◐ in progress · ☑ done · ⛔ blocked.
 Each phase ends with: format, lint, typecheck, unit and integration tests (and E2E where applicable) passing; docs updated; IMPLEMENTATION_STATUS updated with the exact commands and results; **stop for owner review**.
 
-### Phase 0: Repository audit and implementation plan ☑ (awaiting review)
+### Phase 0: Repository audit and implementation plan ☑
 
 - ☑ Inspect repository, dependencies, Git status
 - ☑ Identify existing code worth preserving (none)
@@ -134,9 +134,10 @@ Each phase ends with: format, lint, typecheck, unit and integration tests (and E
 
 **Exit:** architecture and structure documented · phase plan and acceptance criteria documented · no user work overwritten · setup drafted.
 
-### Phase 1: Foundation and application shell ☐
+### Phase 1: Foundation and application shell ◐ (code complete; gate blocked on D1)
 
 Tasks:
+
 1. pnpm workspace: `apps/api`, `apps/web`, `packages/shared`; root scripts `dev`, `build`, `lint`, `typecheck`, `test`, `format`.
 2. Strict TS (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`), ESLint (typescript-eslint strict-type-checked, `no-explicit-any` = error), Prettier.
 3. Prisma + MySQL; `migrate dev` with an explicit shadow DB; initial migration: `users`, `roles`, `permissions`, `user_sessions`, `login_attempts`, `company_settings`, `system_settings`, `audit_logs`.
@@ -206,26 +207,26 @@ Tasks: security review, `pnpm audit`, auth/session/authorization test suites, up
 
 ## 6. Documented deviations from the Spec
 
-| # | Deviation | Reason |
-|---|---|---|
-| X1 | `audit_logs` table and auth-event auditing are created in **Phase 1** rather than Phase 2. | Login/logout/password events need auditing from the first release. Financial audit coverage still lands in Phase 2. |
-| X2 | Spec's logical tables `razorpay_subscriptions`, `razorpay_payments` are **folded** into `subscriptions` and `payments` (provider columns + unique provider IDs). `razorpay_events`, `razorpay_customers`, `razorpay_plans` are kept. | Spec Part G asks to avoid redundant tables; one payment model avoids two sources of truth. |
-| X3 | `bank_accounts` is modelled as a 1:1 extension of a ledger `accounts` row (an account with `is_cash_account = true`), not an independent balance holder. | Balances must come from the ledger only; no stored balances to drift. |
-| X4 | Cash-flow statement is produced by the **direct method** from cash/bank account journal lines classified by the counter-account's cash-flow category. | Matches "based on actual cash/bank movements" and reconciles to the ledger by construction. |
-| X5 | Navigation entries for unbuilt modules are hidden, not disabled placeholders. | Spec rule 3: no decorative/fake controls. |
+| #   | Deviation                                                                                                                                                                                                                            | Reason                                                                                                              |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| X1  | `audit_logs` table and auth-event auditing are created in **Phase 1** rather than Phase 2.                                                                                                                                           | Login/logout/password events need auditing from the first release. Financial audit coverage still lands in Phase 2. |
+| X2  | Spec's logical tables `razorpay_subscriptions`, `razorpay_payments` are **folded** into `subscriptions` and `payments` (provider columns + unique provider IDs). `razorpay_events`, `razorpay_customers`, `razorpay_plans` are kept. | Spec Part G asks to avoid redundant tables; one payment model avoids two sources of truth.                          |
+| X3  | `bank_accounts` is modelled as a 1:1 extension of a ledger `accounts` row (an account with `is_cash_account = true`), not an independent balance holder.                                                                             | Balances must come from the ledger only; no stored balances to drift.                                               |
+| X4  | Cash-flow statement is produced by the **direct method** from cash/bank account journal lines classified by the counter-account's cash-flow category.                                                                                | Matches "based on actual cash/bank movements" and reconciles to the ledger by construction.                         |
+| X5  | Navigation entries for unbuilt modules are hidden, not disabled placeholders.                                                                                                                                                        | Spec rule 3: no decorative/fake controls.                                                                           |
 
 ---
 
 ## 7. Risks
 
-| Risk | Impact | Mitigation |
-|---|---|---|
-| Accounting policies unconfirmed (GST, recognition, depreciation) | Wrong statutory figures | Conservative defaults, policies as config, clear "not statutory software" labelling, accountant review before live use |
-| Floating-point money errors | Ledger drift | Decimal-only arithmetic, strings over JSON, lint rule banning `Number()` on money types, property-based tests |
-| Duplicate postings from retries/webhooks | Overstated revenue/cash | Unique idempotency keys on postings, events, notifications; DB-level uniqueness, not just app checks |
-| Razorpay API/event semantics change | Wrong subscription/payment states | Re-verify official docs at Phase 5 start; store raw events; reconciliation job for missed webhooks |
-| Single admin account compromise | Full financial control lost | Argon2id, lockout, TOTP, short sessions, audit log, IP/device info on sessions |
-| Windows dev vs Linux prod differences | Deployment failures | LF line endings, path-agnostic code, CI on Linux, staging environment |
-| MySQL listening on all interfaces | Exposure | Dev only; production binds to 127.0.0.1/private network (SECURITY.md) |
-| Scope size (16 modules) | Quality dilution | Strict phase gates; smallest vertical slice first; no module starts before its accounting rules exist |
-| No Docker locally | Environment drift | Pinned Node via `.nvmrc`, documented MySQL version, CI matrix on MySQL 8.0 |
+| Risk                                                             | Impact                            | Mitigation                                                                                                             |
+| ---------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Accounting policies unconfirmed (GST, recognition, depreciation) | Wrong statutory figures           | Conservative defaults, policies as config, clear "not statutory software" labelling, accountant review before live use |
+| Floating-point money errors                                      | Ledger drift                      | Decimal-only arithmetic, strings over JSON, lint rule banning `Number()` on money types, property-based tests          |
+| Duplicate postings from retries/webhooks                         | Overstated revenue/cash           | Unique idempotency keys on postings, events, notifications; DB-level uniqueness, not just app checks                   |
+| Razorpay API/event semantics change                              | Wrong subscription/payment states | Re-verify official docs at Phase 5 start; store raw events; reconciliation job for missed webhooks                     |
+| Single admin account compromise                                  | Full financial control lost       | Argon2id, lockout, TOTP, short sessions, audit log, IP/device info on sessions                                         |
+| Windows dev vs Linux prod differences                            | Deployment failures               | LF line endings, path-agnostic code, CI on Linux, staging environment                                                  |
+| MySQL listening on all interfaces                                | Exposure                          | Dev only; production binds to 127.0.0.1/private network (SECURITY.md)                                                  |
+| Scope size (16 modules)                                          | Quality dilution                  | Strict phase gates; smallest vertical slice first; no module starts before its accounting rules exist                  |
+| No Docker locally                                                | Environment drift                 | Pinned Node via `.nvmrc`, documented MySQL version, CI matrix on MySQL 8.0                                             |

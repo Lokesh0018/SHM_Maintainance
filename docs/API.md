@@ -1,0 +1,59 @@
+# BusinessOS — API
+
+- Base path: `/api/v1` (same origin as the web app; Vite proxies it in development, Nginx in production).
+- OpenAPI 3.1: generated from the route registry; snapshot in [`docs/openapi.json`](openapi.json) (`pnpm --filter @businessos/api openapi`). Live at `/api/v1/openapi.json` and Swagger UI at `/api/v1/docs` **outside production only**.
+
+## Conventions
+
+```jsonc
+// success
+{ "data": { ... }, "meta": { "page": 1, "pageSize": 25, "total": 240 } }   // meta only on lists
+// error
+{ "error": { "code": "VALIDATION_FAILED", "message": "…", "details": [{ "path": "email", "message": "…" }], "requestId": "…" } }
+```
+
+| Status  | Code(s)                                                  |
+| ------- | -------------------------------------------------------- |
+| 400     | `VALIDATION_FAILED` (details = field issues)             |
+| 401     | `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `MFA_REQUIRED` |
+| 403     | `FORBIDDEN`, `CSRF_FAILED`, `PASSWORD_CHANGE_REQUIRED`   |
+| 404     | `NOT_FOUND`                                              |
+| 409     | `CONFLICT`                                               |
+| 413     | `PAYLOAD_TOO_LARGE`                                      |
+| 422     | `BUSINESS_RULE`                                          |
+| 429     | `RATE_LIMITED`, `ACCOUNT_LOCKED`                         |
+| 500/503 | `INTERNAL_ERROR` / readiness failure                     |
+
+- Money is a string with two decimals (`"12500.00"`); business dates are `YYYY-MM-DD`; timestamps are ISO-8601 UTC.
+- Every response carries `X-Request-Id` (also echoed in error bodies and audit records).
+- API responses are `Cache-Control: no-store`.
+
+## Authentication
+
+1. `POST /auth/login` → sets the `bos_session` cookie (`__Host-bos_session` in production; HttpOnly, SameSite=Strict, Secure in production) and returns `{ status, user?, csrfToken }`.
+2. If `status` is `mfa_required`: `POST /auth/2fa/verify` with `{ code }` or `{ recoveryCode }`.
+3. Send `X-CSRF-Token: <csrfToken>` on every POST/PUT/PATCH/DELETE. `GET /auth/me` returns the current token after a page reload.
+4. Unsafe requests with a foreign `Origin` are rejected (403 `CSRF_FAILED`).
+
+## Defining routes
+
+Routes are declared with `defineRoute()` (`apps/api/src/http/route.ts`) with an explicit `access` rule:
+`public` (allow-listed in `src/routes.ts`), `session`, or `permission`. The middleware chain (rate limit → access → CSRF → Zod validation → handler → envelope) is generated from the declaration, and a unit test fails if any non-allow-listed route is public or answers anonymous requests with anything but 401.
+
+## Endpoints (Phase 1)
+
+| Method    | Path                    | Access                             | Purpose                                                                       |
+| --------- | ----------------------- | ---------------------------------- | ----------------------------------------------------------------------------- |
+| GET       | `/health`               | public                             | Liveness                                                                      |
+| GET       | `/ready`                | public                             | Readiness (DB ping, 2 s timeout; 503 if down)                                 |
+| POST      | `/auth/login`           | public, auth rate limit            | Sign in                                                                       |
+| POST      | `/auth/2fa/verify`      | MFA-pending session                | Complete sign-in                                                              |
+| POST      | `/auth/logout`          | session                            | Sign out                                                                      |
+| GET       | `/auth/me`              | session                            | Auth state + CSRF token                                                       |
+| POST      | `/auth/change-password` | session                            | Change password; revokes all sessions, issues a new one                       |
+| POST      | `/auth/2fa/setup`       | session                            | Start TOTP setup (QR code + secret)                                           |
+| POST      | `/auth/2fa/enable`      | session                            | Confirm TOTP; returns 10 one-time recovery codes                              |
+| POST      | `/auth/2fa/disable`     | session                            | Disable TOTP (password + code)                                                |
+| GET       | `/system/status`        | `system:status:read`               | API/DB status, business date, FY                                              |
+| GET / PUT | `/settings/company`     | `settings:read` / `settings:write` | Company profile (audited with before/after)                                   |
+| GET       | `/audit-logs`           | `audit:read`                       | Paginated audit log (`page`, `pageSize ≤ 100`, `action` prefix, `entityType`) |

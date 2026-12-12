@@ -2,7 +2,7 @@
 
 Internal operations, maintenance, revenue, expense and financial-control platform for **SHM Technologies**.
 
-> **Status: Phase 0 (planning) complete.** No application code exists yet. See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+> **Status: Phase 1 (foundation and application shell) code complete; database-backed verification pending.** See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
 > BusinessOS is not statutory accounting or GST software; see [docs/ACCOUNTING_RULES.md](docs/ACCOUNTING_RULES.md).
 
 ## What it does
@@ -20,19 +20,22 @@ React 19 + TypeScript + Vite + Tailwind + shadcn/ui · Node.js 24 + Express 5 + 
 
 ## Documentation
 
-| Document | Purpose |
-|---|---|
-| [BusinessOS_Master_Development_Prompt_and_Phase_Plan.md](BusinessOS_Master_Development_Prompt_and_Phase_Plan.md) | Normative product specification |
-| [docs/BUSINESSOS_MASTER_PLAN.md](docs/BUSINESSOS_MASTER_PLAN.md) | Plan, assumptions, decisions, phase gates |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Architecture, structure, data model, ADRs |
-| [docs/ACCOUNTING_RULES.md](docs/ACCOUNTING_RULES.md) | Chart of accounts, posting rules, invariants |
-| [docs/SECURITY.md](docs/SECURITY.md) | Threat model and controls |
-| [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) | Phase status and evidence |
-| [docs/CHANGELOG.md](docs/CHANGELOG.md) | Notable changes |
+| Document                                                                                                         | Purpose                                      |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| [BusinessOS_Master_Development_Prompt_and_Phase_Plan.md](BusinessOS_Master_Development_Prompt_and_Phase_Plan.md) | Normative product specification              |
+| [docs/BUSINESSOS_MASTER_PLAN.md](docs/BUSINESSOS_MASTER_PLAN.md)                                                 | Plan, assumptions, decisions, phase gates    |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)                                                                     | Architecture, structure, data model, ADRs    |
+| [docs/ACCOUNTING_RULES.md](docs/ACCOUNTING_RULES.md)                                                             | Chart of accounts, posting rules, invariants |
+| [docs/SECURITY.md](docs/SECURITY.md)                                                                             | Threat model and controls                    |
+| [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)                                                   | Phase status and evidence                    |
+| [docs/DATABASE.md](docs/DATABASE.md)                                                                             | Schema, conventions, migrations              |
+| [docs/API.md](docs/API.md)                                                                                       | API conventions and endpoints                |
+| [docs/CHANGELOG.md](docs/CHANGELOG.md)                                                                           | Notable changes                              |
 
-## Local setup (draft; finalized in Phase 1)
+## Local setup
 
 ### Prerequisites
+
 - Node.js 24 LTS (`.nvmrc`)
 - pnpm 11 (`corepack enable` or `npm i -g pnpm`)
 - MySQL 8.0+ running locally
@@ -42,27 +45,51 @@ React 19 + TypeScript + Vite + Tailwind + shadcn/ui · Node.js 24 + Express 5 + 
 ```powershell
 Copy-Item scripts/db/dev-bootstrap.sql scripts/db/dev-bootstrap.local.sql
 # Edit the .local.sql copy: replace CHANGE_ME_DEV_PASSWORD with a strong password
-& "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p -e "source scripts/db/dev-bootstrap.local.sql"
+& "C:\Program Files\MySQL\MySQL Server 8.0in\mysql.exe" -u root -p -e "source scripts/db/dev-bootstrap.local.sql"
 ```
 
 This creates `businessos_dev`, `businessos_test`, `businessos_shadow` and the `businessos` user. `*.local.sql` files are git-ignored.
 
-### 2. Install and configure (available from Phase 1)
+### 2. Install and configure
 
 ```bash
-pnpm install
-cp apps/api/.env.example apps/api/.env     # fill in DB password, session secret, bootstrap admin
-cp apps/web/.env.example apps/web/.env
-pnpm --filter api prisma migrate dev
-pnpm --filter api db:seed
-pnpm dev                                    # api on :4000, web on :5173
+pnpm install                                   # also generates the Prisma client
+cp apps/api/.env.example apps/api/.env         # then edit it (see below)
 ```
 
-### 3. Quality checks (available from Phase 1)
+In `apps/api/.env`:
+
+- Put the DB password into `DATABASE_URL`, `SHADOW_DATABASE_URL` and `TEST_DATABASE_URL` (URL-encode special characters).
+- Generate `CSRF_SECRET` and `DATA_ENCRYPTION_KEY` with the commands shown in the file.
+- Set `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NAME` and a temporary `BOOTSTRAP_ADMIN_PASSWORD` (12+ characters).
 
 ```bash
-pnpm format:check && pnpm lint && pnpm typecheck && pnpm test
-pnpm test:e2e
+pnpm --filter @businessos/api db:deploy        # apply checked-in migrations
+pnpm --filter @businessos/api db:seed          # permissions, roles, company row, Super Admin
+# now delete BOOTSTRAP_ADMIN_PASSWORD from apps/api/.env
+pnpm dev                                       # API http://127.0.0.1:4000, web http://localhost:5173
+```
+
+Sign in at http://localhost:5173. You'll be asked to replace the temporary password, then you can turn on two-step verification under **Settings → Security**.
+
+### 3. Quality checks
+
+```bash
+pnpm check                 # format:check + lint + typecheck + unit tests
+pnpm test:integration      # API against the real MySQL test database (resets businessos_test)
+pnpm --filter @businessos/web exec playwright install chromium   # once
+E2E_ADMIN_EMAIL=... E2E_ADMIN_PASSWORD=... pnpm test:e2e         # browser tests (desktop + mobile)
+pnpm build                 # production builds
+```
+
+## Repository layout
+
+```
+apps/api         Express 5 API (Prisma 7, MySQL)       → see docs/API.md, docs/DATABASE.md
+apps/web         React 19 SPA (Vite, Tailwind, Radix)
+packages/shared  Zod contracts, money/date helpers, permissions (used by both)
+scripts/db       Database bootstrap scripts
+docs             Plan, architecture, accounting rules, security, status
 ```
 
 ## Security
