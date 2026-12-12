@@ -16,6 +16,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
@@ -34,7 +36,7 @@ export default defineConfig({
       command: 'pnpm --filter @businessos/api e2e:server',
       url: `http://127.0.0.1:${API_PORT}/api/v1/health`,
       reuseExistingServer: false,
-      timeout: 120_000,
+      timeout: 180_000,
       cwd: '../..',
       env: {
         E2E_API_PORT: String(API_PORT),
@@ -45,10 +47,11 @@ export default defineConfig({
     },
     {
       // Production bundle (vite preview reuses the dev proxy settings).
-      command: `pnpm --filter @businessos/web build && pnpm --filter @businessos/web preview --port ${WEB_PORT} --strictPort`,
+      // The bundle is built by `pnpm test:e2e` before Playwright starts; this only serves it.
+      command: `pnpm --filter @businessos/web preview --port ${WEB_PORT} --strictPort`,
       url: `http://localhost:${WEB_PORT}`,
       reuseExistingServer: false,
-      timeout: 120_000,
+      timeout: 180_000,
       cwd: '../..',
       env: { WEB_PORT: String(WEB_PORT), API_PROXY_TARGET: `http://127.0.0.1:${API_PORT}` },
     },

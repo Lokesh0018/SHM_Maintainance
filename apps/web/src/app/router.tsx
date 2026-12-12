@@ -47,6 +47,75 @@ export const router = createBrowserRouter([
             }),
           },
           {
+            path: 'finance',
+            handle: crumb('Finance'),
+            children: [
+              { index: true, element: <Navigate to="journals" replace /> },
+              ...(
+                [
+                  [
+                    'accounts',
+                    'Chart of Accounts',
+                    () => import('@/features/finance/accounts-page').then((m) => m.AccountsPage),
+                  ],
+                  [
+                    'journals',
+                    'Journal Entries',
+                    () => import('@/features/finance/journals-page').then((m) => m.JournalsPage),
+                  ],
+                  [
+                    'general-ledger',
+                    'General Ledger',
+                    () =>
+                      import('@/features/finance/general-ledger-page').then(
+                        (m) => m.GeneralLedgerPage,
+                      ),
+                  ],
+                  [
+                    'trial-balance',
+                    'Trial Balance',
+                    () =>
+                      import('@/features/finance/trial-balance-page').then(
+                        (m) => m.TrialBalancePage,
+                      ),
+                  ],
+                  [
+                    'periods',
+                    'Periods',
+                    () => import('@/features/finance/periods-page').then((m) => m.PeriodsPage),
+                  ],
+                ] as const
+              ).map(([path, label, load]) => ({
+                path,
+                handle: crumb(label),
+                lazy: async () => {
+                  const Page = await load();
+                  return {
+                    Component: () => (
+                      <RequirePermission permission={PERMISSIONS.LEDGER_READ}>
+                        <Page />
+                      </RequirePermission>
+                    ),
+                  };
+                },
+              })),
+              ...(['journals/new', 'journals/:id'] as const).map((path) => ({
+                path,
+                handle: crumb(path === 'journals/new' ? 'New journal' : 'Journal entry'),
+                lazy: async () => {
+                  const { JournalPage } = await import('@/features/finance/journal-page');
+                  return {
+                    Component: () => (
+                      <RequirePermission permission={PERMISSIONS.LEDGER_READ}>
+                        <JournalPage />
+                      </RequirePermission>
+                    ),
+                  };
+                },
+              })),
+            ],
+          },
+          {
             path: 'audit-logs',
             handle: crumb('Audit Logs'),
             lazy: async () => {

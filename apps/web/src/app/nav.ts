@@ -1,5 +1,15 @@
 import { PERMISSIONS, type Permission } from '@businessos/shared';
-import { LayoutDashboard, ScrollText, Settings, type LucideIcon } from 'lucide-react';
+import {
+  BookOpen,
+  BookOpenText,
+  CalendarRange,
+  LayoutDashboard,
+  ListTree,
+  Scale,
+  ScrollText,
+  Settings,
+  type LucideIcon,
+} from 'lucide-react';
 
 export interface NavItem {
   label: string;
@@ -21,6 +31,41 @@ export interface NavSection {
  */
 export const NAV_SECTIONS: NavSection[] = [
   { label: null, items: [{ label: 'Overview', to: '/', icon: LayoutDashboard, end: true }] },
+  {
+    label: 'Finance',
+    items: [
+      {
+        label: 'Chart of Accounts',
+        to: '/finance/accounts',
+        icon: ListTree,
+        permission: PERMISSIONS.LEDGER_READ,
+      },
+      {
+        label: 'Journal Entries',
+        to: '/finance/journals',
+        icon: BookOpenText,
+        permission: PERMISSIONS.LEDGER_READ,
+      },
+      {
+        label: 'General Ledger',
+        to: '/finance/general-ledger',
+        icon: BookOpen,
+        permission: PERMISSIONS.LEDGER_READ,
+      },
+      {
+        label: 'Trial Balance',
+        to: '/finance/trial-balance',
+        icon: Scale,
+        permission: PERMISSIONS.LEDGER_READ,
+      },
+      {
+        label: 'Periods',
+        to: '/finance/periods',
+        icon: CalendarRange,
+        permission: PERMISSIONS.LEDGER_READ,
+      },
+    ],
+  },
   {
     label: 'Administration',
     items: [
