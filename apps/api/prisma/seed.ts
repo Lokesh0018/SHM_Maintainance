@@ -96,6 +96,17 @@ export async function seedChartOfAccounts(tx: Tx): Promise<void> {
     }
   }
 
+  // Seeded cash-type accounts (1000 Cash, 1010 Bank) get banking records so payments can use them.
+  for (const a of CHART_OF_ACCOUNTS.filter((x) => x.cash)) {
+    const accountId = idByCode.get(a.code);
+    if (!accountId) continue;
+    const exists = await tx.bankAccount.findUnique({ where: { accountId } });
+    if (!exists)
+      await tx.bankAccount.create({
+        data: { accountId, kind: a.code === '1000' ? 'CASH' : 'BANK' },
+      });
+  }
+
   for (const v of VERTICALS) {
     const revenueAccountId = idByCode.get(v.revenueCode);
     if (!revenueAccountId) continue;

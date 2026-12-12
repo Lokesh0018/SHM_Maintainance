@@ -3,6 +3,12 @@ import { auditRoutes } from './modules/audit/audit.routes.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { ledgerRoutes } from './modules/ledger/ledger.routes.js';
+import { bankingRoutes } from './modules/banking/banking.routes.js';
+import { partyRoutes } from './modules/parties/parties.routes.js';
+import { paymentRoutes } from './modules/payments/payments.routes.js';
+import { billRoutes } from './modules/purchasing/bills.routes.js';
+import { reportRoutes } from './modules/reports/reports.routes.js';
+import { invoiceRoutes } from './modules/sales/invoices.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
 import { systemRoutes } from './modules/system/system.routes.js';
 
@@ -14,6 +20,12 @@ export const allRoutes: readonly AnyRoute[] = [
   ...settingsRoutes,
   ...auditRoutes,
   ...ledgerRoutes,
+  ...partyRoutes,
+  ...invoiceRoutes,
+  ...billRoutes,
+  ...paymentRoutes,
+  ...bankingRoutes,
+  ...reportRoutes,
 ];
 
 /** The only routes allowed to be public. Adding to this list needs a security review. */

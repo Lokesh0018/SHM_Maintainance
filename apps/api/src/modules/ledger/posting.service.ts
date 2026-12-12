@@ -6,6 +6,7 @@ import { AppError, Errors } from '../../lib/errors.js';
 import type { RequestMeta } from '../../http/route.js';
 import { recordAudit, toAuditJson } from '../audit/audit.service.js';
 import { lockOpenPeriodFor } from './periods.service.js';
+import { controlAccountIds } from './roles.service.js';
 import {
   reversalLines,
   validatePostingLines,
@@ -81,6 +82,29 @@ async function assertPostableAccounts(tx: Tx, lines: readonly NormalizedLine[]):
       'Some lines use accounts that cannot be posted to.',
       problems,
     );
+}
+
+/** Manual journals may not touch control accounts (receivables, payables, advances). */
+async function assertNoControlAccounts(tx: Tx, lines: readonly NormalizedLine[]): Promise<void> {
+  const controls = await controlAccountIds(tx);
+  const problems = lines
+    .map((l, i) =>
+      controls.has(l.accountId)
+        ? {
+            path: `lines.${i}.accountId`,
+            message: 'Control account: use invoices, bills or payments instead.',
+          }
+        : null,
+    )
+    .filter((p): p is { path: string; message: string } => p !== null);
+  if (problems.length > 0) {
+    throw new AppError(
+      422,
+      'BUSINESS_RULE',
+      'Receivable, payable and advance accounts change only through invoices, bills and payments.',
+      problems,
+    );
+  }
 }
 
 async function insertDraft(
@@ -162,6 +186,7 @@ async function finalize(tx: Tx, entryId: string, actor: PostingActor): Promise<P
     })),
   );
   await assertPostableAccounts(tx, lines);
+  if (entry.sourceType === 'MANUAL_JOURNAL') await assertNoControlAccounts(tx, lines);
   const periodId = await lockOpenPeriodFor(tx, entryDate);
   const { value, fyShort } = await nextDocumentNumber(tx, 'JOURNAL', entryDate);
   const entryNumber = formatJournalNumber(value, fyShort);
@@ -235,6 +260,7 @@ export async function createManualDraft(
   assertDate(input.entryDate);
   const { lines, totalDebit } = validatePostingLines(input.lines);
   await assertPostableAccounts(tx, lines);
+  await assertNoControlAccounts(tx, lines);
   const id = uuidv7();
   await insertDraft(
     tx,
@@ -282,6 +308,7 @@ export async function updateManualDraft(
 
   const { lines, totalDebit } = validatePostingLines(input.lines);
   await assertPostableAccounts(tx, lines);
+  await assertNoControlAccounts(tx, lines);
   await tx.journalLine.deleteMany({ where: { journalEntryId: entryId } });
   await tx.journalEntry.update({
     where: { id: entryId },

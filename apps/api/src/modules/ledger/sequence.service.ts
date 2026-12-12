@@ -28,3 +28,18 @@ export async function nextDocumentNumber(
 export function formatJournalNumber(value: number, fyShort: string): string {
   return `JV/${fyShort}/${String(value).padStart(6, '0')}`;
 }
+
+/** Document numbers such as INV/26-27/00001 (≤ 16 characters, the GST invoice-number limit). */
+export function formatDocNumber(prefix: string, value: number, fyShort: string): string {
+  return `${prefix}/${fyShort}/${String(value).padStart(5, '0')}`;
+}
+
+export async function nextFormattedNumber(
+  tx: Tx,
+  docType: string,
+  prefix: string,
+  isoDate: string,
+): Promise<string> {
+  const { value, fyShort } = await nextDocumentNumber(tx, docType, isoDate);
+  return formatDocNumber(prefix, value, fyShort);
+}
