@@ -41,23 +41,33 @@ const env = loadEnv({
 });
 const db = createDb(env.DATABASE_URL, 4);
 
+// Users who own posted ledger entries cannot be deleted (by design), so the E2E admin is upserted.
+const removable = {
+  journalsCreated: { none: {} },
+  journalsPosted: { none: {} },
+  periodsClosed: { none: {} },
+};
 await db.$transaction(async (tx) => {
   await tx.auditLog.deleteMany();
   await tx.userSession.deleteMany();
   await tx.loginAttempt.deleteMany();
   await tx.userTotp.deleteMany();
-  await tx.userRole.deleteMany();
-  await tx.user.deleteMany();
+  await tx.userRole.deleteMany({ where: { user: removable } });
+  await tx.user.deleteMany({ where: { ...removable, NOT: { email } } });
   await seedReferenceData(tx);
 });
 const role = await db.role.findUniqueOrThrow({ where: { key: SUPER_ADMIN_ROLE } });
-await db.user.create({
-  data: {
-    email,
-    name: 'E2E Admin',
-    passwordHash: await hashPassword(password),
-    roles: { create: { roleId: role.id } },
-  },
+const passwordHash = await hashPassword(password);
+await db.user.upsert({
+  where: { email },
+  create: { email, name: 'E2E Admin', passwordHash, roles: { create: { roleId: role.id } } },
+  update: { name: 'E2E Admin', passwordHash, isActive: true, mustChangePassword: false },
+});
+const admin = await db.user.findUniqueOrThrow({ where: { email } });
+await db.userRole.upsert({
+  where: { userId_roleId: { userId: admin.id, roleId: role.id } },
+  create: { userId: admin.id, roleId: role.id },
+  update: {},
 });
 
 createApp({ db, env, logger: pino({ level: 'warn' }) }).listen(env.PORT, () => {

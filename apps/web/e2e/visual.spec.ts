@@ -28,4 +28,21 @@ test('capture key screens', async ({ page }, info) => {
   await page.goto('/audit-logs');
   await expect(page.getByText('auth.login').first()).toBeVisible();
   await shot('audit-logs');
+
+  await page.goto('/finance/accounts');
+  await expect(page.getByText('Accounts Receivable')).toBeVisible();
+  await shot('chart-of-accounts');
+
+  await page.goto('/finance/journals');
+  await expect(page.getByRole('heading', { name: 'Journal Entries' })).toBeVisible();
+  await shot('journals');
+
+  await page.goto('/finance/journals/new');
+  await expect(page.getByRole('heading', { name: 'New journal entry' })).toBeVisible();
+  await shot('journal-editor');
+
+  await page.goto('/finance/trial-balance');
+  await expect(page.getByRole('heading', { name: 'Trial Balance' })).toBeVisible();
+  await expect(page.getByText('Total', { exact: true })).toBeVisible();
+  await shot('trial-balance');
 });

@@ -113,7 +113,7 @@ async function main(): Promise<void> {
   try {
     await db.$transaction(async (tx) => seedReferenceData(tx));
     console.log(
-      `Seeded ${ALL_PERMISSIONS.length} permissions, ${SUPER_ADMIN_ROLE} role and company settings.`,
+      `Seeded ${ALL_PERMISSIONS.length} permissions, ${SUPER_ADMIN_ROLE} role, company settings and ${CHART_OF_ACCOUNTS.length} starter accounts.`,
     );
 
     if ((await db.user.count()) > 0) {
