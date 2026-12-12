@@ -81,12 +81,22 @@ describe('login', () => {
 
   it('rotates the session on every sign-in', async () => {
     await createUser(db);
-    const { agent } = await signIn(app);
+    const { agent, csrf } = await signIn(app);
     const first = await db.userSession.findFirstOrThrow();
-    await agent
+
+    // With a live session, even the public login route requires the CSRF token.
+    const noToken = await agent
       .post('/api/v1/auth/login')
       .set('Origin', ORIGIN)
       .send({ email: 'admin@example.com', password: PASSWORD });
+    expect(noToken.status).toBe(403);
+
+    const again = await agent
+      .post('/api/v1/auth/login')
+      .set('Origin', ORIGIN)
+      .set('X-CSRF-Token', csrf)
+      .send({ email: 'admin@example.com', password: PASSWORD });
+    expect(again.status).toBe(200);
     const sessions = await db.userSession.findMany();
     expect(sessions).toHaveLength(1);
     expect(sessions[0]?.id).not.toBe(first.id);

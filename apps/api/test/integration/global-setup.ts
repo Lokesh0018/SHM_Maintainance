@@ -4,7 +4,8 @@ import { parseMysqlUrl, createDb } from '../../src/lib/db.js';
 import { seedReferenceData } from '../../prisma/seed.js';
 
 /**
- * Resets the dedicated test database and applies every checked-in migration.
+ * Prepares the dedicated test database: applies pending checked-in migrations (non-destructive)
+ * and the reference seed. Each test file clears its own rows (helpers.resetData).
  * Refuses to run against any database whose name does not end in "_test".
  */
 export default async function setup(): Promise<void> {
@@ -22,7 +23,7 @@ export default async function setup(): Promise<void> {
     );
   }
 
-  execSync('npx prisma migrate reset --force', {
+  execSync('npx prisma migrate deploy', {
     stdio: 'inherit',
     env: { ...process.env, DATABASE_URL: url, SHADOW_DATABASE_URL: '' },
   });

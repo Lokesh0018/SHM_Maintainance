@@ -1,11 +1,16 @@
+import { randomBytes } from 'node:crypto';
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * End-to-end tests against the real API and MySQL (no mocks).
- * Requires apps/api/.env and a seeded Super Admin whose credentials are provided as
- * E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD (an account that has already changed its password,
- * with two-step verification off).
+ * End-to-end tests against the real API and MySQL (no mocks), on an isolated stack:
+ * API on :4100 using the TEST database, web on :5174 proxying to it.
+ * A throwaway admin with a random per-run password is created by apps/api/test/e2e-server.ts.
  */
+const API_PORT = 4100;
+const WEB_PORT = 5174;
+process.env.E2E_ADMIN_EMAIL ??= 'e2e-admin@businessos.test';
+process.env.E2E_ADMIN_PASSWORD ??= `e2e-${randomBytes(18).toString('base64url')}`;
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
@@ -13,7 +18,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: `http://localhost:${WEB_PORT}`,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
@@ -26,18 +31,26 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'pnpm --filter @businessos/api dev',
-      url: 'http://127.0.0.1:4000/api/v1/health',
-      reuseExistingServer: true,
-      timeout: 60_000,
+      command: 'pnpm --filter @businessos/api e2e:server',
+      url: `http://127.0.0.1:${API_PORT}/api/v1/health`,
+      reuseExistingServer: false,
+      timeout: 120_000,
       cwd: '../..',
+      env: {
+        E2E_API_PORT: String(API_PORT),
+        E2E_APP_ORIGIN: `http://localhost:${WEB_PORT}`,
+        E2E_ADMIN_EMAIL: process.env.E2E_ADMIN_EMAIL,
+        E2E_ADMIN_PASSWORD: process.env.E2E_ADMIN_PASSWORD,
+      },
     },
     {
-      command: 'pnpm --filter @businessos/web dev',
-      url: 'http://localhost:5173',
-      reuseExistingServer: true,
-      timeout: 60_000,
+      // Production bundle (vite preview reuses the dev proxy settings).
+      command: `pnpm --filter @businessos/web build && pnpm --filter @businessos/web preview --port ${WEB_PORT} --strictPort`,
+      url: `http://localhost:${WEB_PORT}`,
+      reuseExistingServer: false,
+      timeout: 120_000,
       cwd: '../..',
+      env: { WEB_PORT: String(WEB_PORT), API_PROXY_TARGET: `http://127.0.0.1:${API_PORT}` },
     },
   ],
 });

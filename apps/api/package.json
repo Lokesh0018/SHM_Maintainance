@@ -16,7 +16,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx --conditions=@businessos/source --env-file-if-exists=.env prisma/seed.ts",
-    "openapi": "tsx --conditions=@businessos/source src/openapi/write.ts"
+    "openapi": "tsx --conditions=@businessos/source src/openapi/write.ts",
+    "e2e:server": "tsx --conditions=@businessos/source test/e2e-server.ts"
   },
   "dependencies": {
     "@businessos/shared": "workspace:*",

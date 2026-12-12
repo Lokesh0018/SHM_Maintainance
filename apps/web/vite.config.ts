@@ -12,10 +12,15 @@ export default defineConfig({
     alias: { '@': src, '@businessos/shared': sharedSrc },
   },
   server: {
-    port: 5173,
+    port: Number(process.env.WEB_PORT ?? 5173),
     strictPort: true,
     // Same-origin API in development, matching production (Nginx serves both).
-    proxy: { '/api': { target: 'http://127.0.0.1:4000', changeOrigin: false } },
+    proxy: {
+      '/api': {
+        target: process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:4000',
+        changeOrigin: false,
+      },
+    },
   },
   build: {
     sourcemap: true,
