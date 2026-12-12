@@ -53,7 +53,21 @@ export async function seedReferenceData(tx: Tx): Promise<void> {
   });
 
   await seedChartOfAccounts(tx);
+  // Configurable project types (Spec Part D §5); existing ones are never renamed or removed.
+  for (const name of PROJECT_TYPES) {
+    await tx.projectType.upsert({ where: { name }, create: { name }, update: {} });
+  }
 }
+
+const PROJECT_TYPES = [
+  'AI CCTV / video analytics',
+  'CCTV installation',
+  'Access control',
+  'Network and server infrastructure',
+  'Fire / security systems',
+  'Custom software / automation',
+  'Other industrial work',
+];
 
 /**
  * Creates missing starter accounts, role mappings and business verticals. Existing rows are

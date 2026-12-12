@@ -10,6 +10,7 @@ export * from './infrastructure.js';
 export * from './ledger.js';
 export * from './money.js';
 export * from './notifications.js';
+export * from './operations.js';
 export * from './parties.js';
 export * from './permissions.js';
 export * from './reports.js';

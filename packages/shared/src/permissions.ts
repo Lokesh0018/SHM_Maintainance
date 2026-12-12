@@ -39,6 +39,12 @@ export const PERMISSIONS = {
   SUBSCRIPTIONS_MANAGE: 'amc:subscriptions:manage',
   GATEWAY_READ: 'gateway:read',
   GATEWAY_MANAGE: 'gateway:manage',
+  PROJECTS_READ: 'projects:read',
+  PROJECTS_WRITE: 'projects:write',
+  MARKETING_READ: 'marketing:read',
+  MARKETING_WRITE: 'marketing:write',
+  TRAINING_READ: 'training:read',
+  TRAINING_WRITE: 'training:write',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -81,6 +87,15 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   'amc:subscriptions:manage': 'Create, sync and cancel Razorpay subscriptions',
   'gateway:read': 'View Razorpay webhook events, settlements and reconciliation',
   'gateway:manage': 'Retry webhook events, fetch settlements and change Razorpay settings',
+  'projects:read': 'View industrial projects, milestones, costs and profitability',
+  'projects:write':
+    'Manage projects, milestones, team and cost allocations (invoicing also needs sales:post)',
+  'marketing:read': 'View marketing contracts, campaigns and client advertising funds',
+  'marketing:write':
+    'Manage marketing contracts and campaigns (fee invoices need sales:post; client funds need payments:write)',
+  'training:read': 'View institutions, courses, batches, enrollments and installments',
+  'training:write':
+    'Manage training records and enrollments (installment invoices need sales:post)',
 };
 
 export const SUPER_ADMIN_ROLE = 'SUPER_ADMIN';

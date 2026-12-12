@@ -35,20 +35,22 @@ model User {
   totp      UserTotp?
   auditLogs AuditLog[]
 
-  journalsCreated JournalEntry[]        @relation("JournalCreatedBy")
-  journalsPosted  JournalEntry[]        @relation("JournalPostedBy")
-  periodsClosed   AccountingPeriod[]
-  fundTransfers   FundTransfer[]
-  invoices        Invoice[]
-  vendorBills     VendorBill[]
-  payments        Payment[]
-  credentialRefs  CredentialRef[]
-  maintenanceLogs MaintenanceLog[]
-  renewalEvents   RenewalEvent[]
-  attachments     Attachment[]
-  contracts       MaintenanceContract[]
-  contractEvents  ContractEvent[]
-  subscriptions   Subscription[]
+  journalsCreated    JournalEntry[]             @relation("JournalCreatedBy")
+  journalsPosted     JournalEntry[]             @relation("JournalPostedBy")
+  periodsClosed      AccountingPeriod[]
+  fundTransfers      FundTransfer[]
+  invoices           Invoice[]
+  vendorBills        VendorBill[]
+  payments           Payment[]
+  credentialRefs     CredentialRef[]
+  maintenanceLogs    MaintenanceLog[]
+  renewalEvents      RenewalEvent[]
+  attachments        Attachment[]
+  contracts          MaintenanceContract[]
+  contractEvents     ContractEvent[]
+  subscriptions      Subscription[]
+  revenueAdjustments ProjectRevenueAdjustment[]
+  clientFundTxns     ClientFundTransaction[]
 
   @@map("users")
 }
@@ -432,10 +434,13 @@ model Client {
   createdAt    DateTime    @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt    DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
 
-  invoices  Invoice[]
-  payments  Payment[]
-  websites  Website[]
-  contracts MaintenanceContract[]
+  invoices           Invoice[]
+  payments           Payment[]
+  websites           Website[]
+  contracts          MaintenanceContract[]
+  projects           Project[]
+  marketingContracts MarketingContract[]
+  student            Student?
 
   @@index([name])
   @@index([status, name])
@@ -492,11 +497,12 @@ model BankAccount {
   createdAt          DateTime        @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt          DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
 
-  account        Account             @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  account        Account                 @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   payments       Payment[]
-  transfersOut   FundTransfer[]      @relation("TransferFrom")
-  transfersIn    FundTransfer[]      @relation("TransferTo")
+  transfersOut   FundTransfer[]          @relation("TransferFrom")
+  transfersIn    FundTransfer[]          @relation("TransferTo")
   statementLines BankStatementLine[]
+  clientFundTxns ClientFundTransaction[]
 
   @@map("bank_accounts")
 }
@@ -602,8 +608,11 @@ model Invoice {
   lines       InvoiceLine[]
   allocations PaymentAllocation[]
   cycle       SubscriptionBillingCycle?
+  milestone   ProjectMilestone?
+  installment EnrollmentInstallment?
 
   @@index([clientId, status])
+  @@index([sourceType, sourceId])
   @@index([status, dueDate])
   @@index([issueDate])
   @@map("invoices")
@@ -704,8 +713,9 @@ model VendorBillLine {
   tax         Decimal @default(0) @db.Decimal(15, 2)
   total       Decimal @db.Decimal(15, 2)
 
-  bill    VendorBill @relation(fields: [billId], references: [id], onDelete: Cascade, onUpdate: Restrict)
-  account Account    @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  bill        VendorBill       @relation(fields: [billId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  account     Account          @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  allocations CostAllocation[]
 
   @@unique([billId, lineNo])
   @@index([accountId])
@@ -1370,4 +1380,339 @@ model RazorpaySettlementItem {
 
   @@unique([settlementId, entityId, type], map: "settlement_items_entity_key")
   @@map("razorpay_settlement_items")
+}
+
+// ─────────────────────────── Phase 6: projects, marketing, training ───────────────────────────
+
+/// Management view of posted vendor bill lines (amount before GST). Never posted to the ledger:
+/// the bill already posted the expense, so allocations cannot double count it.
+model CostAllocation {
+  id               String   @id @default(uuid(7)) @db.Char(36)
+  /// PROJECT, BATCH or MARKETING_CONTRACT.
+  targetType       String   @map("target_type") @db.VarChar(20)
+  targetId         String   @map("target_id") @db.Char(36)
+  vendorBillLineId String   @map("vendor_bill_line_id") @db.Char(36)
+  category         String   @db.VarChar(20)
+  amount           Decimal  @db.Decimal(15, 2)
+  notes            String?  @db.VarChar(300)
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  billLine VendorBillLine @relation(fields: [vendorBillLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([targetType, targetId])
+  @@index([vendorBillLineId])
+  @@map("cost_allocations")
+}
+
+model ProjectType {
+  id        String   @id @default(uuid(7)) @db.Char(36)
+  name      String   @unique @db.VarChar(80)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  projects Project[]
+
+  @@map("project_types")
+}
+
+enum ProjectStatus {
+  PLANNED
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+/// Contract value and estimated cost are reference figures: they are never posted.
+model Project {
+  id            String        @id @default(uuid(7)) @db.Char(36)
+  projectNumber String        @unique @map("project_number") @db.VarChar(20)
+  clientId      String        @map("client_id") @db.Char(36)
+  typeId        String        @map("type_id") @db.Char(36)
+  name          String        @db.VarChar(160)
+  scope         String?       @db.Text
+  location      String?       @db.VarChar(300)
+  contractValue Decimal       @map("contract_value") @db.Decimal(15, 2)
+  estimatedCost Decimal?      @map("estimated_cost") @db.Decimal(15, 2)
+  taxType       TaxType       @default(NONE) @map("tax_type")
+  taxRate       Decimal       @default(0) @map("tax_rate") @db.Decimal(7, 4)
+  startDate     DateTime?     @map("start_date") @db.Date
+  endDate       DateTime?     @map("end_date") @db.Date
+  status        ProjectStatus @default(PLANNED)
+  notes         String?       @db.Text
+  createdAt     DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
+
+  client      Client                     @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  type        ProjectType                @relation(fields: [typeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  milestones  ProjectMilestone[]
+  team        ProjectTeamMember[]
+  adjustments ProjectRevenueAdjustment[]
+
+  @@index([clientId])
+  @@index([status])
+  @@map("projects")
+}
+
+model ProjectMilestone {
+  id          String    @id @default(uuid(7)) @db.Char(36)
+  projectId   String    @map("project_id") @db.Char(36)
+  seq         Int
+  name        String    @db.VarChar(200)
+  dueDate     DateTime? @map("due_date") @db.Date
+  /// Before GST.
+  amount      Decimal   @db.Decimal(15, 2)
+  completedOn DateTime? @map("completed_on") @db.Date
+  invoiceId   String?   @unique @map("invoice_id") @db.Char(36)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  project Project  @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([projectId, seq])
+  @@map("project_milestones")
+}
+
+model ProjectTeamMember {
+  id                String    @id @default(uuid(7)) @db.Char(36)
+  projectId         String    @map("project_id") @db.Char(36)
+  memberName        String    @map("member_name") @db.VarChar(120)
+  role              String    @db.VarChar(80)
+  allocationPercent Int       @map("allocation_percent") @db.TinyInt
+  fromDate          DateTime? @map("from_date") @db.Date
+  toDate            DateTime? @map("to_date") @db.Date
+  createdAt         DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([projectId])
+  @@map("project_team")
+}
+
+/// Accountant-reviewed recognition adjustment: DEFER (Dr revenue · Cr Deferred Revenue) or
+/// RELEASE (Dr Deferred Revenue · Cr revenue). Append-only; correct with the opposite type.
+model ProjectRevenueAdjustment {
+  id             String   @id @default(uuid(7)) @db.Char(36)
+  projectId      String   @map("project_id") @db.Char(36)
+  type           String   @db.VarChar(10)
+  adjustmentDate DateTime @map("adjustment_date") @db.Date
+  amount         Decimal  @db.Decimal(15, 2)
+  reason         String   @db.VarChar(500)
+  journalEntryId String   @unique @map("journal_entry_id") @db.Char(36)
+  createdById    String?  @map("created_by_id") @db.Char(36)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy User?   @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([projectId])
+  @@map("project_revenue_adjustments")
+}
+
+enum LifecycleStatus {
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+model MarketingContract {
+  id             String          @id @default(uuid(7)) @db.Char(36)
+  contractNumber String          @unique @map("contract_number") @db.VarChar(20)
+  clientId       String          @map("client_id") @db.Char(36)
+  packageName    String          @map("package_name") @db.VarChar(120)
+  /// JSON array of MARKETING_SERVICES keys.
+  services       Json
+  serviceFee     Decimal         @map("service_fee") @db.Decimal(15, 2)
+  feeInterval    String          @map("fee_interval") @db.VarChar(10)
+  taxType        TaxType         @default(NONE) @map("tax_type")
+  taxRate        Decimal         @default(0) @map("tax_rate") @db.Decimal(7, 4)
+  adBudget       Decimal         @default(0) @map("ad_budget") @db.Decimal(15, 2)
+  startDate      DateTime        @map("start_date") @db.Date
+  endDate        DateTime?       @map("end_date") @db.Date
+  renewalDate    DateTime?       @map("renewal_date") @db.Date
+  status         LifecycleStatus @default(ACTIVE)
+  notes          String?         @db.Text
+  createdAt      DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
+
+  client    Client                  @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  campaigns MarketingCampaign[]
+  funds     ClientFundTransaction[]
+
+  @@index([clientId])
+  @@index([status, renewalDate])
+  @@map("marketing_contracts")
+}
+
+model MarketingCampaign {
+  id         String    @id @default(uuid(7)) @db.Char(36)
+  contractId String    @map("contract_id") @db.Char(36)
+  name       String    @db.VarChar(160)
+  platform   String    @db.VarChar(12)
+  startDate  DateTime? @map("start_date") @db.Date
+  endDate    DateTime? @map("end_date") @db.Date
+  budget     Decimal   @default(0) @db.Decimal(15, 2)
+  status     String    @db.VarChar(10)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  contract MarketingContract       @relation(fields: [contractId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  funds    ClientFundTransaction[]
+
+  @@index([contractId])
+  @@map("marketing_campaigns")
+}
+
+/// Client advertising money (a liability, never revenue): DEPOSIT Dr bank · Cr Client Funds Held;
+/// SPEND and REFUND Dr Client Funds Held · Cr bank. Void = exact reversal.
+model ClientFundTransaction {
+  id                 String         @id @default(uuid(7)) @db.Char(36)
+  txnNumber          String         @unique @map("txn_number") @db.VarChar(20)
+  contractId         String         @map("contract_id") @db.Char(36)
+  campaignId         String?        @map("campaign_id") @db.Char(36)
+  type               String         @db.VarChar(10)
+  txnDate            DateTime       @map("txn_date") @db.Date
+  amount             Decimal        @db.Decimal(15, 2)
+  bankAccountId      String         @map("bank_account_id") @db.Char(36)
+  reference          String?        @db.VarChar(100)
+  notes              String?        @db.VarChar(500)
+  status             DocumentStatus @default(POSTED)
+  journalEntryId     String         @unique @map("journal_entry_id") @db.Char(36)
+  voidJournalEntryId String?        @map("void_journal_entry_id") @db.Char(36)
+  createdById        String?        @map("created_by_id") @db.Char(36)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  voidedAt           DateTime?      @map("voided_at") @db.DateTime(3)
+
+  contract    MarketingContract  @relation(fields: [contractId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  campaign    MarketingCampaign? @relation(fields: [campaignId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  bankAccount BankAccount        @relation(fields: [bankAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy   User?              @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([contractId, txnDate])
+  @@map("client_fund_transactions")
+}
+
+model TrainingInstitution {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  name        String   @unique @db.VarChar(160)
+  contactName String?  @map("contact_name") @db.VarChar(120)
+  phone       String?  @db.VarChar(30)
+  email       String?  @db.VarChar(254)
+  city        String?  @db.VarChar(100)
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  courses Course[]
+
+  @@map("training_institutions")
+}
+
+model Course {
+  id            String   @id @default(uuid(7)) @db.Char(36)
+  institutionId String   @map("institution_id") @db.Char(36)
+  name          String   @db.VarChar(160)
+  code          String?  @db.VarChar(30)
+  durationHours Int?     @map("duration_hours")
+  /// Default fee before GST.
+  fee           Decimal  @db.Decimal(15, 2)
+  taxType       TaxType  @default(NONE) @map("tax_type")
+  taxRate       Decimal  @default(0) @map("tax_rate") @db.Decimal(7, 4)
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  institution TrainingInstitution @relation(fields: [institutionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  batches     TrainingBatch[]
+
+  @@unique([institutionId, name])
+  @@map("courses")
+}
+
+enum BatchStatus {
+  PLANNED
+  RUNNING
+  COMPLETED
+  CANCELLED
+}
+
+model TrainingBatch {
+  id          String      @id @default(uuid(7)) @db.Char(36)
+  courseId    String      @map("course_id") @db.Char(36)
+  name        String      @db.VarChar(120)
+  startDate   DateTime?   @map("start_date") @db.Date
+  endDate     DateTime?   @map("end_date") @db.Date
+  trainerName String?     @map("trainer_name") @db.VarChar(120)
+  capacity    Int?
+  status      BatchStatus @default(PLANNED)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  enrollments Enrollment[]
+
+  @@unique([courseId, name])
+  @@map("training_batches")
+}
+
+/// A student is billed through their own (individual) client record, so fees use normal invoices,
+/// receipts and receivables.
+model Student {
+  id        String   @id @default(uuid(7)) @db.Char(36)
+  name      String   @db.VarChar(120)
+  email     String?  @db.VarChar(254)
+  phone     String?  @db.VarChar(30)
+  clientId  String   @unique @map("client_id") @db.Char(36)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  client      Client       @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  enrollments Enrollment[]
+
+  @@index([name])
+  @@map("students")
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  DROPPED
+}
+
+model Enrollment {
+  id         String           @id @default(uuid(7)) @db.Char(36)
+  batchId    String           @map("batch_id") @db.Char(36)
+  studentId  String           @map("student_id") @db.Char(36)
+  enrolledOn DateTime         @map("enrolled_on") @db.Date
+  /// Agreed course fee before GST.
+  fee        Decimal          @db.Decimal(15, 2)
+  taxType    TaxType          @default(NONE) @map("tax_type")
+  taxRate    Decimal          @default(0) @map("tax_rate") @db.Decimal(7, 4)
+  status     EnrollmentStatus @default(ACTIVE)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+
+  batch        TrainingBatch           @relation(fields: [batchId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  student      Student                 @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  installments EnrollmentInstallment[]
+
+  @@unique([batchId, studentId])
+  @@map("enrollments")
+}
+
+model EnrollmentInstallment {
+  id           String   @id @default(uuid(7)) @db.Char(36)
+  enrollmentId String   @map("enrollment_id") @db.Char(36)
+  seq          Int
+  dueDate      DateTime @map("due_date") @db.Date
+  /// Before GST.
+  amount       Decimal  @db.Decimal(15, 2)
+  invoiceId    String?  @unique @map("invoice_id") @db.Char(36)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  invoice    Invoice?   @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([enrollmentId, seq])
+  @@map("enrollment_installments")
 }
