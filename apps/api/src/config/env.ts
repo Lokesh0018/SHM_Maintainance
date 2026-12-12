@@ -48,6 +48,10 @@ const envSchema = z
       .min(1)
       .max(24 * 60)
       .default(15),
+    /** Private directory for uploaded files (must not be web-served). Relative paths resolve from the API directory. */
+    ATTACHMENTS_DIR: z.string().min(1).default('storage/attachments'),
+    /** How often the background worker runs scheduled jobs. */
+    WORKER_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(60),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production') {

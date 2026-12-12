@@ -9,6 +9,9 @@ import { paymentRoutes } from './modules/payments/payments.routes.js';
 import { billRoutes } from './modules/purchasing/bills.routes.js';
 import { reportRoutes } from './modules/reports/reports.routes.js';
 import { invoiceRoutes } from './modules/sales/invoices.routes.js';
+import { attachmentRoutes } from './modules/attachments/attachments.routes.js';
+import { infrastructureRoutes } from './modules/infrastructure/infrastructure.routes.js';
+import { notificationRoutes } from './modules/notifications/notifications.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
 import { systemRoutes } from './modules/system/system.routes.js';
 
@@ -26,6 +29,9 @@ export const allRoutes: readonly AnyRoute[] = [
   ...paymentRoutes,
   ...bankingRoutes,
   ...reportRoutes,
+  ...infrastructureRoutes,
+  ...notificationRoutes,
+  ...attachmentRoutes,
 ];
 
 /** The only routes allowed to be public. Adding to this list needs a security review. */

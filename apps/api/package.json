@@ -17,7 +17,9 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx --conditions=@businessos/source --env-file-if-exists=.env prisma/seed.ts",
     "openapi": "tsx --conditions=@businessos/source src/openapi/write.ts",
-    "e2e:server": "tsx --conditions=@businessos/source test/e2e-server.ts"
+    "e2e:server": "tsx --conditions=@businessos/source test/e2e-server.ts",
+    "dev:worker": "tsx watch --conditions=@businessos/source --env-file-if-exists=.env src/worker.ts",
+    "start:worker": "node --env-file-if-exists=.env dist/worker.js"
   },
   "dependencies": {
     "@businessos/shared": "workspace:*",
@@ -29,7 +31,9 @@
     "dotenv": "17.3.1",
     "express": "5.3.0",
     "express-rate-limit": "8.7.6",
+    "file-type": "22.3.0",
     "helmet": "9.0.0",
+    "multer": "2.5.0",
     "otplib": "13.6.0",
     "pino": "10.4.0",
     "pino-http": "11.0.0",
@@ -41,6 +45,7 @@
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "5.0.6",
+    "@types/multer": "2.3.0",
     "@types/node": "^24.19.5",
     "@types/qrcode": "^1.5.6",
     "@types/supertest": "^7.2.1",

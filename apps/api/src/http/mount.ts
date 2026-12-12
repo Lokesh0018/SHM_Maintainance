@@ -1,4 +1,7 @@
+import { createReadStream } from 'node:fs';
 import type { RequestHandler, Router } from 'express';
+import multer from 'multer';
+import { AppError } from '../lib/errors.js';
 import type { AppDeps } from '../deps.js';
 import { enforceAccess, requireCsrf } from '../middleware/access.js';
 import { requestMeta } from './request-meta.js';
@@ -17,6 +20,25 @@ export function mountRoutes(
     const chain: RequestHandler[] = [];
     if (route.rateLimit === 'auth') chain.push(limiters.auth);
     chain.push(enforceAccess(route.access), csrf);
+    if (route.upload) {
+      const single = multer({
+        storage: multer.memoryStorage(),
+        limits: { fileSize: route.upload.maxBytes, files: 1, fields: 10, fieldSize: 10_000 },
+      }).single(route.upload.field);
+      chain.push((req, res, next) => {
+        single(req, res, (err: unknown) => {
+          if (err instanceof multer.MulterError) {
+            next(
+              err.code === 'LIMIT_FILE_SIZE'
+                ? new AppError(413, 'PAYLOAD_TOO_LARGE', 'The file is too large.')
+                : new AppError(400, 'VALIDATION_FAILED', 'The upload is not valid.'),
+            );
+            return;
+          }
+          next(err);
+        });
+      });
+    }
 
     chain.push(async (req, res) => {
       const body = route.body ? parseOrThrow(route.body, req.body, 'body') : undefined;
@@ -38,6 +60,27 @@ export function mountRoutes(
       });
 
       res.setHeader('Cache-Control', 'no-store');
+      if ('file' in result) {
+        const { file } = result;
+        res.setHeader('Content-Type', file.mimeType);
+        res.setHeader('Content-Length', String(file.size));
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+        // RFC 6266/5987: ASCII fallback plus UTF-8 name; always a download, never rendered inline.
+        const ascii = file.fileName.replace(/[^\x20-\x7e]|["\\]/g, '_');
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+        );
+        await new Promise<void>((resolve, reject) => {
+          createReadStream(file.path)
+            .on('error', reject)
+            .pipe(res)
+            .on('finish', resolve)
+            .on('error', reject);
+        });
+        return;
+      }
       if ('noContent' in result) {
         res.status(204).end();
         return;

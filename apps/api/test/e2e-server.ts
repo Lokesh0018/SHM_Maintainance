@@ -5,6 +5,7 @@
  * is generated per run by playwright.config.ts (E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD).
  */
 import { execSync } from 'node:child_process';
+import { USER_HAS_NO_HISTORY } from './integration/user-history.js';
 import { config } from 'dotenv';
 import { pino } from 'pino';
 import { SUPER_ADMIN_ROLE } from '@businessos/shared';
@@ -42,11 +43,7 @@ const env = loadEnv({
 const db = createDb(env.DATABASE_URL, 4);
 
 // Users who own posted ledger entries cannot be deleted (by design), so the E2E admin is upserted.
-const removable = {
-  journalsCreated: { none: {} },
-  journalsPosted: { none: {} },
-  periodsClosed: { none: {} },
-};
+const removable = USER_HAS_NO_HISTORY;
 await db.$transaction(async (tx) => {
   await tx.auditLog.deleteMany();
   await tx.userSession.deleteMany();

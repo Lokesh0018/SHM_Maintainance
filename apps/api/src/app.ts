@@ -5,6 +5,7 @@ import { pinoHttp } from 'pino-http';
 import { randomUUID } from 'node:crypto';
 import swaggerUi from 'swagger-ui-express';
 import type { AppDeps } from './deps.js';
+import { createLocalStorage, type FileStorage } from './lib/storage.js';
 import { mountRoutes } from './http/mount.js';
 import { requireSameOrigin } from './middleware/access.js';
 import { apiNotFound, errorHandler } from './middleware/error-handler.js';
@@ -18,7 +19,14 @@ export interface AppOptions {
   disableRateLimit?: boolean;
 }
 
-export function createApp(deps: AppDeps, options: AppOptions = {}): Express {
+export function createApp(
+  input: Omit<AppDeps, 'storage'> & { storage?: FileStorage },
+  options: AppOptions = {},
+): Express {
+  const deps: AppDeps = {
+    ...input,
+    storage: input.storage ?? createLocalStorage(input.env.ATTACHMENTS_DIR),
+  };
   const { env, logger } = deps;
   const app = express();
 

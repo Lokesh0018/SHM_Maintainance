@@ -9,6 +9,7 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     CSRF_SECRET: 'test-csrf-secret-test-csrf-secret-0123456789',
     DATA_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
     LOG_LEVEL: 'silent',
+    ATTACHMENTS_DIR: 'storage/test-attachments',
     ...overrides,
   });
 }

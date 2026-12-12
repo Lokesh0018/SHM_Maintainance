@@ -42,7 +42,10 @@ export interface RouteContext<B, Q, P> {
 }
 
 export type RouteResult =
-  { data: unknown; meta?: PaginationMeta; status?: number } | { noContent: true };
+  | { data: unknown; meta?: PaginationMeta; status?: number }
+  | { noContent: true }
+  /** Streams a stored file as a download. */
+  | { file: { path: string; fileName: string; mimeType: string; size: number } };
 
 export interface RouteDef<
   BS extends Schema | undefined,
@@ -62,6 +65,8 @@ export interface RouteDef<
   response?: Schema;
   /** Extra per-route rate limit profile. */
   rateLimit?: 'auth';
+  /** Accepts multipart/form-data with one file in this field; other fields are validated as `body`. */
+  upload?: { field: string; maxBytes: number };
   handler(ctx: RouteContext<Out<BS>, Out<QS>, Out<PS>>): RouteResult | Promise<RouteResult>;
 }
 

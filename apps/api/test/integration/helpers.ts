@@ -1,3 +1,4 @@
+import { USER_HAS_NO_HISTORY } from './user-history.js';
 import { SUPER_ADMIN_ROLE } from '@businessos/shared';
 import { generateSync } from 'otplib';
 import { pino } from 'pino';
@@ -24,12 +25,8 @@ export async function resetData(db: Db): Promise<void> {
   await db.userSession.deleteMany();
   await db.loginAttempt.deleteMany();
   await db.userTotp.deleteMany();
-  // Users who own ledger history cannot be deleted (posted entries are immutable by design).
-  const removable = {
-    journalsCreated: { none: {} },
-    journalsPosted: { none: {} },
-    periodsClosed: { none: {} },
-  };
+  // Users who own business records cannot be deleted (history stays attributable by design).
+  const removable = USER_HAS_NO_HISTORY;
   await db.userRole.deleteMany({ where: { user: removable } });
   await db.user.deleteMany({ where: removable });
   await db.companySettings.update({
