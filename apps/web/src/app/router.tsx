@@ -127,6 +127,44 @@ const financeRoutes: RouteObject[] = [
   ),
 ];
 
+const opsRoutes: RouteObject[] = [
+  page('projects', 'Projects', P.PROJECTS_READ, () =>
+    import('@/features/projects/projects-page').then((m) => m.ProjectsPage),
+  ),
+  page('projects/:id', 'Project', P.PROJECTS_READ, () =>
+    import('@/features/projects/project-page').then((m) => m.ProjectPage),
+  ),
+  {
+    path: 'marketing',
+    handle: crumb('Marketing'),
+    children: [
+      { index: true, element: <Navigate to="contracts" replace /> },
+      page('contracts', 'Contracts', P.MARKETING_READ, () =>
+        import('@/features/marketing/marketing-pages').then((m) => m.MarketingContractsPage),
+      ),
+      page('contracts/:id', 'Contract', P.MARKETING_READ, () =>
+        import('@/features/marketing/marketing-pages').then((m) => m.MarketingContractPage),
+      ),
+    ],
+  },
+  {
+    path: 'training',
+    handle: crumb('Training'),
+    children: [
+      { index: true, element: <Navigate to="batches" replace /> },
+      page('batches', 'Batches', P.TRAINING_READ, () =>
+        import('@/features/training/training-pages').then((m) => m.BatchesPage),
+      ),
+      page('batches/:id', 'Batch', P.TRAINING_READ, () =>
+        import('@/features/training/training-pages').then((m) => m.BatchPage),
+      ),
+      page('catalog', 'Institutions & Courses', P.TRAINING_READ, () =>
+        import('@/features/training/training-pages').then((m) => m.TrainingCatalogPage),
+      ),
+    ],
+  },
+];
+
 const amcRoutes: RouteObject[] = [
   page('contracts', 'Contracts', P.AMC_READ, () =>
     import('@/features/amc/contracts-page').then((m) => m.ContractsPage),
@@ -231,6 +269,7 @@ export const router = createBrowserRouter([
               ...infrastructureRoutes,
             ],
           },
+          ...opsRoutes,
           {
             path: 'amc',
             handle: crumb('AMC'),

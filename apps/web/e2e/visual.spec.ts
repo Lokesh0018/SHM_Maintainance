@@ -92,4 +92,26 @@ test('capture key screens', async ({ page }, info) => {
   await page.goto('/finance/razorpay');
   await expect(page.getByRole('heading', { name: 'Razorpay', exact: true })).toBeVisible();
   await shot('razorpay');
+
+  for (const [path, name, heading] of [
+    ['/projects', 'projects', 'Projects'],
+    ['/marketing/contracts', 'marketing', 'Digital Marketing'],
+    ['/training/batches', 'training-batches', 'Training Batches'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+    await shot(name);
+  }
+  for (const [path, name] of [
+    ['/projects', 'project'],
+    ['/marketing/contracts', 'marketing-contract'],
+    ['/training/batches', 'training-batch'],
+  ] as const) {
+    await page.goto(path);
+    const link = page.locator('tbody a').first();
+    await expect(link).toBeVisible();
+    await link.click();
+    await page.waitForLoadState('networkidle');
+    await shot(name);
+  }
 });

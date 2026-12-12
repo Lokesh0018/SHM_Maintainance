@@ -58,10 +58,26 @@ export function RecordPaymentPage() {
   const partyApi = isReceipt ? '/clients' : '/vendors';
   const docApi = isReceipt ? '/invoices' : '/bills';
 
+  const [partySearch, setPartySearch] = useState('');
   const parties = useQuery({
-    queryKey: [partyApi, 'active-options'],
-    queryFn: () => api.get<PartyDto[]>(`${partyApi}?status=ACTIVE&pageSize=100`),
+    queryKey: [partyApi, 'active-options', partySearch],
+    queryFn: () =>
+      api.get<PartyDto[]>(
+        `${partyApi}?status=ACTIVE&pageSize=50&q=${encodeURIComponent(partySearch.trim())}`,
+      ),
   });
+  // A party preselected from a document link is always listed, whatever the search shows.
+  const selectedParty = useQuery({
+    queryKey: [partyApi, 'one', partyId],
+    queryFn: () => api.get<PartyDto>(`${partyApi}/${partyId}`),
+    enabled: Boolean(partyId) && !parties.data?.some((p) => p.id === partyId),
+  });
+  const partyOptions = [
+    ...(selectedParty.data && !parties.data?.some((p) => p.id === selectedParty.data.id)
+      ? [selectedParty.data]
+      : []),
+    ...(parties.data ?? []),
+  ];
   const banks = useQuery({
     queryKey: ['banking', 'accounts'],
     queryFn: () => api.get<BankAccountDto[]>('/bank-accounts'),
@@ -193,6 +209,13 @@ export function RecordPaymentPage() {
                 </button>
               ))}
             </div>
+            <Input
+              type="search"
+              aria-label={isReceipt ? 'Find client' : 'Find vendor'}
+              placeholder={isReceipt ? 'Type to find a client' : 'Type to find a vendor'}
+              value={partySearch}
+              onChange={(e) => setPartySearch(e.target.value)}
+            />
             <Field label={isReceipt ? 'Client' : 'Vendor'} id="pay-party">
               <select
                 id="pay-party"
@@ -204,7 +227,7 @@ export function RecordPaymentPage() {
                 }}
               >
                 <option value="">Select…</option>
-                {(parties.data ?? []).map((p) => (
+                {partyOptions.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
                   </option>
