@@ -2,7 +2,7 @@
 
 Internal operations, maintenance, revenue, expense and financial-control platform for **SHM Technologies**.
 
-> **Status: Phases 0–3 complete (foundation, ledger, income/expenses/banking and reports). Next: Phase 4 (websites and infrastructure).** See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+> **Status: Phases 0–4 complete (foundation, ledger, income/expenses/banking, websites and infrastructure). Next: Phase 5 (AMC and Razorpay).**
 > BusinessOS is not statutory accounting or GST software; see [docs/ACCOUNTING_RULES.md](docs/ACCOUNTING_RULES.md).
 
 ## What it does
@@ -67,7 +67,7 @@ In `apps/api/.env`:
 pnpm --filter @businessos/api db:deploy        # apply checked-in migrations
 pnpm --filter @businessos/api db:seed          # permissions, roles, company row, Super Admin
 # now delete BOOTSTRAP_ADMIN_PASSWORD from apps/api/.env
-pnpm dev                                       # API http://127.0.0.1:4000, web http://localhost:5173
+pnpm dev                                       # API :4000, background worker, web http://localhost:5173
 ```
 
 Sign in at http://localhost:5173. You'll be asked to replace the temporary password, then you can turn on two-step verification under **Settings → Security**.

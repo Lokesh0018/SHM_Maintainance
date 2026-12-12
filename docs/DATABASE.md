@@ -75,15 +75,35 @@ Creating triggers as a non-SUPER user requires `log_bin_trust_function_creators 
 
 Triggers (migration `20261212140100_document_integrity_rules`): issued invoices and recorded bills cannot be deleted and their lines cannot change; payments, allocations and transfers cannot be deleted (they are voided).
 
+## Tables (Phase 4: websites, infrastructure, notifications, attachments, jobs)
+
+| Table                 | Purpose                                                        | Key constraints                                                    |
+| --------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `websites`            | Client or internal website (environment, status)               | FK client (nullable)                                               |
+| `domains`             | Domains per website                                            | `name` unique; CHECK registered ≤ expiry, cost ≥ 0                 |
+| `hosting_services`    | Hosting plans per website                                      | CHECK start ≤ expiry, cost ≥ 0                                     |
+| `ssl_certificates`    | Certificates per website, optionally linked to a domain        | CHECK valid-from ≤ valid-to                                        |
+| `servers`             | Server metadata per website (expiry optional)                  | CHECK cost ≥ 0                                                     |
+| `credential_refs`     | Password-manager reference and/or AES-256-GCM encrypted secret | CHECK one of reference/secret present                              |
+| `maintenance_logs`    | Work done on a website                                         | CHECK duration ≥ 0                                                 |
+| `renewal_events`      | Append-only renewal history (all asset types)                  | triggers block UPDATE and DELETE                                   |
+| `notifications`       | In-app alerts                                                  | `dedupe_key` unique; trigger allows only the read marker to change |
+| `attachments`         | File metadata; bytes in private storage                        | `storage_key` unique; CHECK size > 0; soft delete                  |
+| `background_job_runs` | One row per job execution                                      | index (job_name, started_at)                                       |
+
+Reminder windows are stored in `system_settings` under `infrastructure.reminderDays` (default 30, 15, 7, 3).
+
 ## Migrations
 
-| Migration                                     | Contents                                                                                   |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `20261211120000_init_identity_settings_audit` | Phase 1 tables above + CHECK constraints                                                   |
-| `20261212100000_ledger_foundation`            | Ledger tables, enums, indexes, RESTRICT foreign keys                                       |
-| `20261212100100_ledger_integrity_rules`       | Ledger CHECK constraints and immutability/balance triggers                                 |
-| `20261212140000_income_expenses_banking`      | Parties, invoices, bills, payments, allocations, bank accounts, transfers, statement lines |
-| `20261212140100_document_integrity_rules`     | Document CHECK constraints and deletion/immutability triggers                              |
+| Migration                                       | Contents                                                                                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `20261211120000_init_identity_settings_audit`   | Phase 1 tables above + CHECK constraints                                                                                       |
+| `20261212100000_ledger_foundation`              | Ledger tables, enums, indexes, RESTRICT foreign keys                                                                           |
+| `20261212100100_ledger_integrity_rules`         | Ledger CHECK constraints and immutability/balance triggers                                                                     |
+| `20261212140000_income_expenses_banking`        | Parties, invoices, bills, payments, allocations, bank accounts, transfers, statement lines                                     |
+| `20261212140100_document_integrity_rules`       | Document CHECK constraints and deletion/immutability triggers                                                                  |
+| `20261212180000_websites_infrastructure`        | Websites, domains, hosting, SSL, servers, credentials, maintenance logs, renewal history, notifications, attachments, job runs |
+| `20261212180100_infrastructure_integrity_rules` | Infrastructure CHECK constraints; append-only renewal history; notification immutability                                       |
 
 ### Commands
 

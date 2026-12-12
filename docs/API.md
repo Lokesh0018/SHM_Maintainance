@@ -101,3 +101,26 @@ Ledger error codes: `JOURNAL_UNBALANCED` (422, details include `difference`), `P
 | GET                                 | `/reports/receivables?asOf=` · `/reports/payables?asOf=` | `reports:read`                     | Ageing with ledger reconciliation flag                                                            |
 | GET                                 | `/reports/profit-loss?from&to` · `/reports/cash?from&to` | `reports:read`                     | Accrual P&L · cash receipts and payments                                                          |
 | GET                                 | `/dashboard/overview?from&to`                            | `reports:read`                     | KPIs, monthly series, breakdowns, ageing, recent postings                                         |
+
+## Endpoints (Phase 4)
+
+| Method                      | Path                                                                   | Permission                   | Purpose                                                                  |
+| --------------------------- | ---------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------ |
+| GET/POST                    | `/infrastructure/websites`                                             | `infra:read` / `infra:write` | List (q, status, clientId) / create                                      |
+| GET/PUT                     | `/infrastructure/websites/:id`                                         | read / write                 | Detail with all assets and renewal history / update (archive via status) |
+| POST · PUT `:id`            | `/infrastructure/domains`, `/hosting`, `/ssl-certificates`, `/servers` | `infra:write`                | Create / update assets                                                   |
+| POST                        | `/infrastructure/assets/:type/:id/renew`                               | `infra:write`                | Record a renewal `{ renewedOn, newExpiry, cost, notes }`                 |
+| POST                        | `/infrastructure/servers/:id/credentials`                              | `infra:write`                | Add credential (reference and/or secret)                                 |
+| DELETE                      | `/infrastructure/credentials/:id`                                      | `infra:write`                | Delete credential                                                        |
+| POST                        | `/infrastructure/credentials/:id/reveal`                               | `infra:secrets:reveal`       | Decrypt secret (audited; auth rate limit)                                |
+| GET/POST · PUT/DELETE `:id` | `/infrastructure/maintenance-logs`                                     | read / write                 | Maintenance history                                                      |
+| GET                         | `/infrastructure/expiring?days&type&includeCancelled`                  | `infra:read`                 | Expiry registry                                                          |
+| GET/PUT                     | `/infrastructure/reminder-settings`                                    | read / write                 | Reminder windows `{ days: number[] }`                                    |
+| POST                        | `/infrastructure/reminders/run`                                        | `infra:write`                | Run the reminder job now (idempotent)                                    |
+| GET                         | `/notifications?unread&page` · `/notifications/unread-count`           | `notifications:read`         | Notifications                                                            |
+| POST                        | `/notifications/:id/read` · `/notifications/read-all`                  | `notifications:read`         | Mark read                                                                |
+| GET                         | `/system/jobs`                                                         | `system:status:read`         | Recent background job runs                                               |
+| GET                         | `/attachments?entityType&entityId`                                     | owning module read           | List files                                                               |
+| POST                        | `/attachments` (multipart: `file`, `entityType`, `entityId`)           | owning module write          | Upload (≤ 15 MB; type verified from content)                             |
+| GET                         | `/attachments/:id/download`                                            | owning module read           | Download (`Content-Disposition: attachment`, `nosniff`, sandbox CSP)     |
+| DELETE                      | `/attachments/:id`                                                     | owning module write          | Soft delete (audited)                                                    |

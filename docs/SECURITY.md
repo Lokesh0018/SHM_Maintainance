@@ -63,6 +63,7 @@ Status: **Threat model and planned controls (Phase 0).** Each control is marked 
 - All secrets come from environment variables (or a secrets manager in production), validated at boot. `.env` files are git-ignored; only `.env.example` with placeholders is committed.
 - Frontend receives no secrets. Only `VITE_`-prefixed public config (e.g. the Razorpay **key ID**, which is public by design) is exposed.
 - Application-level encryption for TOTP secrets and credential references: **AES-256-GCM** with a random 96-bit IV per value, key from `DATA_ENCRYPTION_KEY` (32 bytes, base64), key version stored with the ciphertext to allow rotation. The key never lives in the DB.
+- **Implemented (Phase 4):** `credential_refs` stores a password-manager reference and/or an AES-256-GCM encrypted secret (key and key version from the environment). Secrets are never returned by list/detail endpoints or written to audit logs; `POST /infrastructure/credentials/:id/reveal` requires `infra:secrets:reveal`, uses the auth rate limit and is audited on every call. The UI hides revealed secrets again after 30 seconds.
 - Server passwords, API tokens and private keys are **not stored** by default. The `credential_refs` table stores a pointer to an external vault/password manager entry; storing an encrypted value requires an explicit opt-in per record and is audit-logged on every reveal.
 - Razorpay test and live credentials are separate variables; the app refuses to start with live keys unless `RAZORPAY_MODE=live` **and** `RAZORPAY_LIVE_APPROVED=true`.
 
@@ -74,7 +75,7 @@ Status: **Threat model and planned controls (Phase 0).** Each control is marked 
 - JSON body limit 1 MB (webhook route 256 KB raw).
 - CSV export: cells beginning with `= + - @ \t \r` are prefixed with `'` to prevent formula injection.
 
-### 3.7 File uploads (Phase 4)
+### 3.7 File uploads (Phase 4, implemented)
 
 - Size limit (default 15 MB), extension + magic-byte MIME allow-list (PDF, PNG, JPEG, WebP, XLSX, DOCX, CSV).
 - Random storage keys; original filename stored only as metadata and sanitized on download (`Content-Disposition`).

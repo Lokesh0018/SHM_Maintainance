@@ -4,6 +4,17 @@ All notable changes to BusinessOS are recorded here. Format based on [Keep a Cha
 
 ## [Unreleased]
 
+### Added (Phase 4, 2026-12-12)
+
+- Websites with multiple domains, hosting services, SSL certificates and servers; maintenance logs; append-only renewal history.
+- Expiry registry, configurable reminder windows (default 30/15/7/3 days), reminder job that raises each window once, background worker and job-run log.
+- Notification centre (header bell and page).
+- Encrypted server credentials with audited reveal; private attachments with content-verified types.
+
+### Fixed
+
+- Test cleanup used guessed User relation names; it now uses a Prisma-typed filter so missing relations fail compilation.
+
 ### Added (Phase 3, 2026-12-12)
 
 - Clients and vendors; invoices and vendor bills with shared line maths (discount, IGST or CGST+SGST); receipts and vendor payments with partial allocation, advances, advance application and void.

@@ -1,6 +1,6 @@
 # BusinessOS — Implementation Status
 
-Last updated: 2026-12-12 (Phase 3)
+Last updated: 2026-12-12 (Phase 4)
 
 | Phase | Name                                       | Status        | Gate                                                 |
 | ----- | ------------------------------------------ | ------------- | ---------------------------------------------------- |
@@ -8,7 +8,7 @@ Last updated: 2026-12-12 (Phase 3)
 | 1     | Foundation and application shell           | ☑ Complete    | Gate passed 2026-12-12                               |
 | 2     | Accounting foundation                      | ☑ Complete    | Gate passed 2026-12-12 · D5 before real data         |
 | 3     | Income, expenses, core finance UI          | ☑ Complete    | Gate passed 2026-12-12 · D6, D7 before real invoices |
-| 4     | Website and infrastructure                 | ☐ Not started |                                                      |
+| 4     | Website and infrastructure                 | ☑ Complete    | Gate passed 2026-12-12                               |
 | 5     | AMC and Razorpay                           | ☐ Not started | D12 test credentials                                 |
 | 6     | Projects, marketing, training              | ☐ Not started |                                                      |
 | 7     | Sales, purchases, employees, subscriptions | ☐ Not started |                                                      |
@@ -16,6 +16,57 @@ Last updated: 2026-12-12 (Phase 3)
 | 9     | Production hardening and release           | ☐ Not started | D13–D15                                              |
 
 Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLAN.md#4-decisions-that-need-the-owner-or-accountant).
+
+---
+
+## Phase 4: Website and infrastructure management
+
+**Status:** ☑ complete. Verified against MySQL 8.0.43 on 2026-12-12.
+
+### Delivered
+
+- **Websites** (client-linked or internal) with any number of **domains, hosting services, SSL certificates and servers**, each with expiry, auto-renew flag, reference cost and status; SSL can link to a domain of the same website; domains are unique across the system.
+- **Renewals:** one renewal path for all asset types; the previous expiry is kept in append-only `renewal_events` (DB triggers block edits and deletes); old reminders are cleared when an asset is renewed.
+- **Expiry registry** ("Renewals & Expiry"): everything due within 30/90/180/365 days plus anything expired, by type, with counts and CSV export.
+- **Reminders:** configurable windows (default 30, 15, 7, 3 days). The job raises one notification per (asset, expiry date, window), enforced by a unique `dedupe_key`; missed runs raise only the most urgent current window; expired assets get a critical alert. Runs hourly in a **separate worker process** and on demand; every run is recorded in `background_job_runs`.
+- **Notification centre:** header bell with unread count, popover and full page; mark read / all read.
+- **Server credentials:** password-manager reference and/or AES-256-GCM encrypted secret; never listed or audited in plain text; reveal requires `infra:secrets:reveal` and is audited every time.
+- **Maintenance logs** per website and across all websites.
+- **Attachments** (websites now; invoices, bills, clients and vendors supported by the API): private storage outside the web root with random keys, type verified from file content, 15 MB limit, sanitised names, authenticated downloads with `Content-Disposition: attachment`, `nosniff` and a sandbox CSP; soft delete; permissions inherited from the owning module.
+- **Client detail** shows the client's websites with their next expiry.
+
+### Acceptance criteria
+
+| Criterion                                                 | Evidence                                                                                                                                                                                   |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Website can have multiple infrastructure records          | Integration: 2 domains, hosting, SSL and server on one website; E2E adds a domain                                                                                                          |
+| Expiry reminders are generated once per configured window | Unit tests for window selection; integration: repeated runs create nothing new, advancing time fires the next window once, configured windows honoured; E2E shows the reminder in the bell |
+| Renewal history is retained                               | Integration: history row with previous and new expiry; DB rejects UPDATE/DELETE of history; E2E renewal                                                                                    |
+| Sensitive credentials are not stored in plain text        | Integration: ciphertext in DB, absent from API responses and audit logs; reveal needs permission and is audited                                                                            |
+| Website operations can be linked to clients and contracts | Websites link to clients (shown on the client page). Contract links follow in Phase 5, when AMC contracts exist.                                                                           |
+
+### Commands executed and results
+
+| Command                                    | Result                                                                                                                                   |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `prisma migrate deploy`                    | ✅ 2 new migrations; no drift                                                                                                            |
+| `pnpm --filter @businessos/api db:seed`    | ✅ 30 permissions                                                                                                                        |
+| `pnpm -r test`                             | ✅ shared 28, api 144, web 14                                                                                                            |
+| `pnpm test:integration`                    | ✅ 64 passed (MySQL 8.0.43)                                                                                                              |
+| `pnpm test:e2e`                            | ✅ 12 passed, 4 skipped by design (workflow specs run on desktop only); screens reviewed, including websites, renewals and notifications |
+| `pnpm lint`, typecheck, `prettier --check` | ✅ clean                                                                                                                                 |
+
+### Issues found and fixed
+
+- The test cleanup helper used guessed User relation names; it is now typed with `satisfies Prisma.UserWhereInput`, so a missing relation fails compilation.
+- A credential-lock placeholder was replaced with fixed, parameterised `FOR UPDATE` queries per table.
+- Filename sanitising no longer relies on a control-character regex (explicit character-code filter).
+
+### Known limitations
+
+- Uptime and SSL live checks are a later, optional phase (spec §3).
+- Linking websites to AMC contracts arrives with contracts in Phase 5.
+- Attachment UI is on website pages; other entities get the panel as their pages are touched.
 
 ---
 
