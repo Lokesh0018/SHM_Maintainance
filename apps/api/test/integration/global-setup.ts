@@ -1,0 +1,36 @@
+import { execSync } from 'node:child_process';
+import { config } from 'dotenv';
+import { parseMysqlUrl, createDb } from '../../src/lib/db.js';
+import { seedReferenceData } from '../../prisma/seed.js';
+
+/**
+ * Resets the dedicated test database and applies every checked-in migration.
+ * Refuses to run against any database whose name does not end in "_test".
+ */
+export default async function setup(): Promise<void> {
+  config({ path: new URL('../../.env', import.meta.url), quiet: true });
+  const url = process.env.TEST_DATABASE_URL;
+  if (!url) {
+    throw new Error(
+      'TEST_DATABASE_URL is not set. Integration tests need a real MySQL test database (see README: Local setup).',
+    );
+  }
+  const { database } = parseMysqlUrl(url);
+  if (!database.endsWith('_test')) {
+    throw new Error(
+      `Refusing to reset "${database}": the test database name must end with "_test".`,
+    );
+  }
+
+  execSync('npx prisma migrate reset --force', {
+    stdio: 'inherit',
+    env: { ...process.env, DATABASE_URL: url, SHADOW_DATABASE_URL: '' },
+  });
+
+  const db = createDb(url, 2);
+  try {
+    await db.$transaction(async (tx) => seedReferenceData(tx));
+  } finally {
+    await db.$disconnect();
+  }
+}

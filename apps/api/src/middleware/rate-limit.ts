@@ -1,0 +1,36 @@
+import { rateLimit } from 'express-rate-limit';
+import type { RequestHandler } from 'express';
+import { Errors } from '../lib/errors.js';
+
+/**
+ * In-memory stores are correct for the single API process deployed in production (ARCHITECTURE.md).
+ * Account-level lockout is persisted separately in login_attempts.
+ */
+export function createRateLimiters(options: { disabled?: boolean } = {}): {
+  api: RequestHandler;
+  auth: RequestHandler;
+} {
+  const skip = () => options.disabled === true;
+  const handler: RequestHandler = () => {
+    throw Errors.rateLimited();
+  };
+  return {
+    api: rateLimit({
+      windowMs: 60_000,
+      limit: 300,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      skip,
+      handler,
+    }),
+    auth: rateLimit({
+      windowMs: 15 * 60_000,
+      limit: 20,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      skipSuccessfulRequests: true,
+      skip,
+      handler,
+    }),
+  };
+}

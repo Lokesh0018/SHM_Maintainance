@@ -1,0 +1,87 @@
+import { z } from 'zod';
+
+const booleanFromString = z
+  .enum(['true', 'false', '1', '0'])
+  .transform((v) => v === 'true' || v === '1');
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    /** Exact browser origin of the web app, e.g. https://os.shmtechnologies.in */
+    APP_ORIGIN: z.url(),
+    DATABASE_URL: z
+      .string()
+      .min(1)
+      .refine((v) => v.startsWith('mysql://'), { error: 'DATABASE_URL must be a mysql:// URL' }),
+    DATABASE_POOL_SIZE: z.coerce.number().int().min(1).max(100).default(10),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    /** Number of reverse-proxy hops in front of the API (Nginx = 1). */
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+    SESSION_IDLE_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(5)
+      .max(24 * 60)
+      .default(30),
+    SESSION_ABSOLUTE_HOURS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(7 * 24)
+      .default(12),
+    /** HMAC key for CSRF tokens. At least 32 random characters. */
+    CSRF_SECRET: z.string().min(32),
+    /** 32-byte key, base64 encoded, for AES-256-GCM application-level encryption. */
+    DATA_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, {
+      error: 'DATA_ENCRYPTION_KEY must be 32 bytes, base64 encoded',
+    }),
+    DATA_ENCRYPTION_KEY_VERSION: z.coerce.number().int().min(1).default(1),
+    MFA_ISSUER: z.string().min(1).max(60).default('BusinessOS'),
+    ENABLE_API_DOCS: booleanFromString.optional(),
+    LOGIN_MAX_FAILURES: z.coerce.number().int().min(3).max(20).default(5),
+    LOGIN_LOCKOUT_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(24 * 60)
+      .default(15),
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production') {
+      if (!env.APP_ORIGIN.startsWith('https://')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['APP_ORIGIN'],
+          message: 'Must be https in production',
+        });
+      }
+      if (env.ENABLE_API_DOCS === true) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ENABLE_API_DOCS'],
+          message: 'API docs must not be served in production',
+        });
+      }
+    }
+  });
+
+export type Env = z.output<typeof envSchema> & { isProduction: boolean; apiDocsEnabled: boolean };
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const parsed = envSchema.safeParse(source);
+  if (!parsed.success) {
+    const problems = parsed.error.issues
+      .map((i) => `  - ${i.path.join('.') || '(root)'}: ${i.message}`)
+      .join('\n');
+    throw new Error(`Invalid environment configuration:\n${problems}`);
+  }
+  const env = parsed.data;
+  return {
+    ...env,
+    isProduction: env.NODE_ENV === 'production',
+    apiDocsEnabled: env.ENABLE_API_DOCS ?? env.NODE_ENV !== 'production',
+  };
+}

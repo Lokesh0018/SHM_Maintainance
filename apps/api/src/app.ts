@@ -1,0 +1,87 @@
+import cookieParser from 'cookie-parser';
+import express, { type Express } from 'express';
+import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
+import { randomUUID } from 'node:crypto';
+import swaggerUi from 'swagger-ui-express';
+import type { AppDeps } from './deps.js';
+import { mountRoutes } from './http/mount.js';
+import { requireSameOrigin } from './middleware/access.js';
+import { apiNotFound, errorHandler } from './middleware/error-handler.js';
+import { createRateLimiters } from './middleware/rate-limit.js';
+import { loadSession } from './middleware/session.js';
+import { buildOpenApiDocument } from './openapi/document.js';
+import { allRoutes } from './routes.js';
+
+export interface AppOptions {
+  /** Disable IP rate limiting (integration tests exercise lockout logic directly). */
+  disableRateLimit?: boolean;
+}
+
+export function createApp(deps: AppDeps, options: AppOptions = {}): Express {
+  const { env, logger } = deps;
+  const app = express();
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', env.TRUST_PROXY_HOPS);
+  app.set('etag', false);
+
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (req, res) => {
+        const incoming = req.headers['x-request-id'];
+        const id =
+          typeof incoming === 'string' && /^[\w-]{8,64}$/.test(incoming) ? incoming : randomUUID();
+        res.setHeader('X-Request-Id', id);
+        return id;
+      },
+      autoLogging: { ignore: (req) => req.url === '/api/v1/health' },
+    }),
+  );
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          frameAncestors: ["'none'"],
+          objectSrc: ["'none'"],
+          // swagger-ui (non-production only) needs inline styles.
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", 'data:'],
+        },
+      },
+      strictTransportSecurity: env.isProduction
+        ? { maxAge: 31_536_000, includeSubDomains: true }
+        : false,
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    }),
+  );
+
+  const limiters = createRateLimiters({ disabled: options.disableRateLimit === true });
+  const api = express.Router();
+
+  // Phase 5: the Razorpay webhook route is mounted here, BEFORE the JSON parser, with express.raw().
+
+  api.use(limiters.api);
+  api.use(express.json({ limit: '1mb' }));
+  api.use(cookieParser());
+  api.use(requireSameOrigin(env));
+  api.use(loadSession(deps));
+
+  if (env.apiDocsEnabled) {
+    const doc = buildOpenApiDocument(allRoutes);
+    api.get('/openapi.json', (_req, res) => {
+      res.json(doc);
+    });
+    api.use('/docs', swaggerUi.serve, swaggerUi.setup(doc));
+  }
+
+  mountRoutes(api, allRoutes, deps, limiters);
+  api.use(apiNotFound());
+
+  app.use('/api/v1', api);
+  app.use(errorHandler(logger));
+  return app;
+}
