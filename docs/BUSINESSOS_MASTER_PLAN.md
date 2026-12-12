@@ -6,7 +6,7 @@
 | Company                 | SHM Technologies                                                                                                                    |
 | Normative specification | [`/BusinessOS_Master_Development_Prompt_and_Phase_Plan.md`](../BusinessOS_Master_Development_Prompt_and_Phase_Plan.md) (the "Spec") |
 | Plan version            | 0.1 (Phase 0), 2026-12-11                                                                                                           |
-| Current phase           | **Phase 2: Accounting foundation (in progress)**                                                                                    |
+| Current phase           | **Phase 2 complete; Phase 3 (income, expenses, core finance UI) next**                                                              |
 
 This document turns the Spec into an executable plan. Where this plan and the Spec disagree, the Spec wins unless a deviation is recorded in [§6 Documented deviations](#6-documented-deviations-from-the-spec).
 
@@ -155,7 +155,7 @@ Tasks:
 
 **Acceptance:** app starts from documented commands · admin can log in/out · unauthenticated API calls get 401 · cookies `Secure`/`HttpOnly`/`SameSite` in production config · layout works at 375px and 1440px · no placeholder controls presented as working.
 
-### Phase 2: Accounting foundation ☐
+### Phase 2: Accounting foundation ☑
 
 Tasks: chart of accounts and seed · account-role mappings (no logic tied to codes) · journal entries/lines · draft → post → reverse workflow · balanced-entry validation (app + DB `CHECK` constraints + immutability triggers) · accounting periods (OPEN/CLOSED) · posting engine with `(source_type, source_id, event)` idempotency key · invoice, vendor bill, payment and payment-allocation **schema and posting services** (UI in Phase 3) · document number sequences · trial balance and general ledger APIs + UI · audit logging of every financial mutation · unit + integration tests for every invariant in ACCOUNTING_RULES §5.
 

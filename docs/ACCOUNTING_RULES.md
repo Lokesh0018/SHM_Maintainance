@@ -4,6 +4,17 @@ Status: **Draft for accountant review (Phase 0).** Nothing in this document is a
 
 ---
 
+## Implementation status
+
+Phase 2 implements §1–§3, §5 (I1–I9) and §6 (period close/reopen). Posting rules in §4 are implemented with the modules that emit them (Phase 3 onwards). Implementation details:
+
+- Entry numbers (`JV/26-27/000123`) are assigned **when posted**, from a row-locked counter, so posted numbers are gap-free; drafts have no number.
+- System postings use `(source_type, source_id, posting_event)` as the idempotency key; manual journals use `(MANUAL_JOURNAL, <entry id>, MANUAL)`, reversals `(JOURNAL_REVERSAL, <original id>, REVERSAL)`, so an entry can be reversed only once.
+- A reversal must be dated on or after the original, in an open period. Reversal entries cannot themselves be reversed (post a new entry instead).
+- Reports include POSTED and REVERSED entries: a reversed original and its reversal net to zero.
+- The trial balance is cumulative from the first posting until the year-end close (Phase 8).
+- Accounts with postings, and system accounts, cannot change type or become groups; role-mapped accounts cannot be deactivated.
+
 ## 1. Principles
 
 1. **Double entry is the source of truth.** All financial figures (P&L, balance sheet, cash flow, AR, AP, dashboard KPIs) are derived from **POSTED** journal lines. Draft entries and operational data (pipeline, contract values) are never presented as actuals.

@@ -4,6 +4,18 @@ All notable changes to BusinessOS are recorded here. Format based on [Keep a Cha
 
 ## [Unreleased]
 
+### Added (Phase 2, 2026-12-12)
+
+- Double-entry ledger: chart of accounts (55 starter accounts, 30 posting roles, 6 business verticals), journal entries and lines, monthly accounting periods, gap-free number sequences.
+- Database-enforced integrity: CHECK constraints and triggers that block unbalanced posting and any change to posted or reversed entries.
+- Posting engine: transactional, idempotent by source event, period-locked, audited; manual drafts, posting, exact-mirror reversals; period close/reopen with reasons.
+- Trial balance and general ledger APIs and screens; chart of accounts management; journal editor with live balance; CSV export with formula-injection protection.
+- 17 ledger integration tests, 8 posting-rule unit tests, ledger E2E workflow.
+
+### Fixed
+
+- Ledger foreign keys use `ON UPDATE RESTRICT` (MySQL forbids CHECK constraints on columns with cascading FK actions).
+
 ### Verified (Phase 1 gate, 2026-12-12)
 
 - Migration applied to MySQL 8.0.43 with no schema drift; 18 integration and 8 E2E (desktop + mobile) tests passing.

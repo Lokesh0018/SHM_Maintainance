@@ -1,21 +1,73 @@
 # BusinessOS — Implementation Status
 
-Last updated: 2026-12-12
+Last updated: 2026-12-12 (Phase 2)
 
-| Phase | Name                                       | Status        | Gate                                     |
-| ----- | ------------------------------------------ | ------------- | ---------------------------------------- |
-| 0     | Repository audit and implementation plan   | ☑ Complete    | Reviewed; owner said to continue         |
-| 1     | Foundation and application shell           | ☑ Complete    | Gate passed 2026-12-12                   |
-| 2     | Accounting foundation                      | ☐ Not started | Needs Phase 1 gate · D5 before real data |
-| 3     | Income, expenses, core finance UI          | ☐ Not started | D6, D7 before real invoices              |
-| 4     | Website and infrastructure                 | ☐ Not started |                                          |
-| 5     | AMC and Razorpay                           | ☐ Not started | D12 test credentials                     |
-| 6     | Projects, marketing, training              | ☐ Not started |                                          |
-| 7     | Sales, purchases, employees, subscriptions | ☐ Not started |                                          |
-| 8     | Reports, exports, automation               | ☐ Not started |                                          |
-| 9     | Production hardening and release           | ☐ Not started | D13–D15                                  |
+| Phase | Name                                       | Status        | Gate                                         |
+| ----- | ------------------------------------------ | ------------- | -------------------------------------------- |
+| 0     | Repository audit and implementation plan   | ☑ Complete    | Reviewed; owner said to continue             |
+| 1     | Foundation and application shell           | ☑ Complete    | Gate passed 2026-12-12                       |
+| 2     | Accounting foundation                      | ☑ Complete    | Gate passed 2026-12-12 · D5 before real data |
+| 3     | Income, expenses, core finance UI          | ☐ Not started | D6, D7 before real invoices                  |
+| 4     | Website and infrastructure                 | ☐ Not started |                                              |
+| 5     | AMC and Razorpay                           | ☐ Not started | D12 test credentials                         |
+| 6     | Projects, marketing, training              | ☐ Not started |                                              |
+| 7     | Sales, purchases, employees, subscriptions | ☐ Not started |                                              |
+| 8     | Reports, exports, automation               | ☐ Not started |                                              |
+| 9     | Production hardening and release           | ☐ Not started | D13–D15                                      |
 
 Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLAN.md#4-decisions-that-need-the-owner-or-accountant).
+
+---
+
+## Phase 2: Accounting foundation
+
+**Status:** ☑ complete. Verified against MySQL 8.0.43 on 2026-12-12.
+
+### Delivered
+
+- **Schema** (2 migrations): accounts (tree, roles, cash flags, cash-flow category), account roles, business verticals, monthly accounting periods, gap-free number sequences, journal entries and lines. All ledger foreign keys use RESTRICT on delete and update.
+- **Database-enforced integrity:** CHECK constraints (lines non-negative, exactly one side positive; posted entries numbered) and 6 triggers. Entries can only be created as DRAFT; posting requires a period and a balanced, non-zero entry with ≥ 2 lines; posted and reversed entries and their lines cannot be changed or deleted, except the single POSTED → REVERSED link.
+- **Posting engine** (`apps/api/src/modules/ledger/posting.service.ts`), the only ledger write path: decimal validation → active/postable accounts → period lock (shared lock; close takes an exclusive lock) → JV number from a row-locked counter → post → audit, in one READ COMMITTED transaction with deadlock retry. Idempotent by `(source_type, source_id, posting_event)`.
+- **Workflows:** manual drafts (create, edit, delete), post, exact-mirror reversal (date ≥ original, open period, once only), period close/reopen with an audited reason.
+- **Reports:** trial balance (opening, period Dr/Cr, closing Dr/Cr, balanced flag) and general ledger (opening, running balance in normal direction, complete totals even when truncated), both from posted lines only.
+- **Seed:** 55-account starter chart (proposed accounts flagged for accountant approval, D5), 30 role mappings, 6 verticals, 6 new permissions.
+- **UI:** Finance section with Chart of Accounts (tree, roles, create/edit with server rules), Journal Entries (filters, pagination), journal editor (live totals and balance indicator, save/post/delete with confirmation), posted view with reversal, General Ledger, Trial Balance (grouped by type, balanced badge), Accounting Periods (close/reopen with reason), CSV export.
+- **Deviation X6:** invoice, bill, payment and allocation tables move to Phase 3 (see master plan §6).
+
+### Acceptance criteria
+
+| Criterion                                  | Evidence                                                                                                                            |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Unbalanced entries cannot post             | Unit tests; API 422 with difference; trigger rejects a direct-SQL post of an unbalanced draft                                       |
+| Duplicate source postings are prevented    | Integration test: second post of same source → 409 `DUPLICATE_POSTING`, one entry                                                   |
+| Posted entries cannot be edited or deleted | API 409; direct SQL UPDATE/DELETE/INSERT on posted entries and lines rejected by triggers                                           |
+| Reversal works and preserves history       | Mirror lines verified; original marked REVERSED and linked; accounts net to zero; double reversal and reversal-of-reversal rejected |
+| Trial balance debits = credits             | Integration test over whole ledger and FY; E2E shows "Balanced"                                                                     |
+| All posting operations are atomic          | Fault-injection test: failure after posting rolls back entry and number; next posting reuses the number                             |
+| Period controls                            | Closed period → 422 `PERIOD_CLOSED`; reopen → posts; both audited                                                                   |
+| Gap-free numbering under concurrency       | 8 parallel postings → 8 unique consecutive numbers                                                                                  |
+
+### Commands executed and results
+
+| Command                                 | Result                                                                                              |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `prisma migrate deploy` (dev)           | ✅ 3 migrations applied; 6 triggers and 9 CHECK constraints present                                 |
+| `pnpm --filter @businessos/api db:seed` | ✅ 55 accounts, 30 roles, 6 verticals, 11 permissions                                               |
+| `pnpm test:integration`                 | ✅ 35 passed; repeat run also 35 passed (ledger data accumulates by design)                         |
+| `pnpm test:e2e`                         | ✅ 10 passed (desktop + mobile), including draft → post → trial balance → general ledger → reversal |
+| `pnpm check`                            | ✅ format, lint, typecheck, unit tests (see below)                                                  |
+
+### Issues found and fixed
+
+- MySQL rejects a CHECK constraint on a column with a cascading FK action (Prisma's default `ON UPDATE CASCADE`). Ledger relations now use `ON UPDATE RESTRICT`; the half-applied migration was rolled back on dev (its tables were verified empty first) and the integrity rules moved to a dedicated migration.
+- The general ledger computed totals from displayed lines only; totals now come from SQL over the full range.
+- The E2E suite timed out on a slow machine: the bundle is now built once before Playwright and served with `vite preview`.
+
+### Known limitations
+
+- Account selection uses a native grouped select; a searchable combobox can replace it when the chart grows.
+- No year-end closing entry yet (Phase 8); the trial balance is cumulative.
+- `log_bin_trust_function_creators = 1` is required to create triggers as the app's migration user; production guidance comes in Phase 9.
 
 ---
 

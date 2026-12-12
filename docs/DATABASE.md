@@ -37,11 +37,36 @@ MySQL 8.0, managed by Prisma 7 migrations (`apps/api/prisma/`). Logical model: [
 | `system_settings`  | Typed key/value configuration                                                                   | PK `key`                                                                                                                                                                          |
 | `audit_logs`       | Append-only audit trail                                                                         | indexes (`entity_type`, `entity_id`), (`actor_user_id`, `created_at`), (`action`, `created_at`), `created_at`; FK restrict to `users` (users with history cannot be hard-deleted) |
 
+## Tables (Phase 2: ledger)
+
+| Table                | Purpose                                                                                       | Key constraints                                                                                                                                                           |
+| -------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `accounts`           | Chart of accounts (tree via `parent_id`; `is_group`, `is_cash_account`, `cash_flow_category`) | `code` unique; FKs RESTRICT on delete and update                                                                                                                          |
+| `account_roles`      | Posting-rule role → account (30 roles)                                                        | PK `role`                                                                                                                                                                 |
+| `business_verticals` | Revenue reporting dimension → revenue account                                                 | `key` unique                                                                                                                                                              |
+| `accounting_periods` | Monthly periods per FY (April–March), OPEN/CLOSED                                             | `start_date` unique; `CHECK (end_date >= start_date)`                                                                                                                     |
+| `number_sequences`   | Gap-free counters per (`doc_type`, `fiscal_year`)                                             | PK composite; `CHECK (next_value >= 1)`                                                                                                                                   |
+| `journal_entries`    | Entry header; DRAFT → POSTED → REVERSED                                                       | `entry_number` unique; (`source_type`, `source_id`, `posting_event`) unique; `reversal_of_id` / `reversed_by_id` unique; `CHECK` posted entries have number and posted_at |
+| `journal_lines`      | Debit/credit lines with vertical dimension                                                    | (`journal_entry_id`, `line_no`) unique; `CHECK` non-negative, exactly one side > 0                                                                                        |
+
+**Triggers** (migration `20261212100100_ledger_integrity_rules`):
+
+| Trigger                                     | Rule                                                                                                                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `journal_entries_before_insert`             | Entries can only be created as DRAFT                                                                                                                                                 |
+| `journal_entries_before_update`             | DRAFT → POSTED requires a period, ≥ 2 lines, Σ debit = Σ credit ≠ 0 = `total_debit`; POSTED entries are frozen except the single POSTED → REVERSED link; REVERSED entries are frozen |
+| `journal_entries_before_delete`             | Only DRAFT entries can be deleted                                                                                                                                                    |
+| `journal_lines_before_insert/update/delete` | Lines change only while their entry is DRAFT                                                                                                                                         |
+
+Creating triggers as a non-SUPER user requires `log_bin_trust_function_creators = 1` (set by `scripts/db/dev-bootstrap.sql`; production setting documented in Phase 9).
+
 ## Migrations
 
-| Migration                                     | Contents                                 |
-| --------------------------------------------- | ---------------------------------------- |
-| `20261211120000_init_identity_settings_audit` | Phase 1 tables above + CHECK constraints |
+| Migration                                     | Contents                                                   |
+| --------------------------------------------- | ---------------------------------------------------------- |
+| `20261211120000_init_identity_settings_audit` | Phase 1 tables above + CHECK constraints                   |
+| `20261212100000_ledger_foundation`            | Ledger tables, enums, indexes, RESTRICT foreign keys       |
+| `20261212100100_ledger_integrity_rules`       | Ledger CHECK constraints and immutability/balance triggers |
 
 ### Commands
 

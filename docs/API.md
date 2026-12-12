@@ -57,3 +57,24 @@ Routes are declared with `defineRoute()` (`apps/api/src/http/route.ts`) with an 
 | GET       | `/system/status`        | `system:status:read`               | API/DB status, business date, FY                                              |
 | GET / PUT | `/settings/company`     | `settings:read` / `settings:write` | Company profile (audited with before/after)                                   |
 | GET       | `/audit-logs`           | `audit:read`                       | Paginated audit log (`page`, `pageSize ≤ 100`, `action` prefix, `entityType`) |
+
+## Endpoints (Phase 2: ledger)
+
+| Method       | Path                                    | Permission                | Purpose                                                           |
+| ------------ | --------------------------------------- | ------------------------- | ----------------------------------------------------------------- |
+| GET          | `/ledger/accounts`                      | `ledger:read`             | Chart of accounts (with roles, `hasPostings`)                     |
+| POST         | `/ledger/accounts`                      | `ledger:accounts:manage`  | Create account                                                    |
+| PUT          | `/ledger/accounts/:id`                  | `ledger:accounts:manage`  | Update (type/group fixed once posted or system)                   |
+| GET          | `/ledger/verticals`                     | `ledger:read`             | Business verticals                                                |
+| GET          | `/ledger/journals`                      | `ledger:read`             | List (`status`, `from`, `to`, `q`, `sourceType`, pagination)      |
+| GET          | `/ledger/journals/:id`                  | `ledger:read`             | Entry with lines and reversal links                               |
+| POST         | `/ledger/journals`                      | `ledger:journals:write`   | Create manual draft (validated for balance)                       |
+| PUT / DELETE | `/ledger/journals/:id`                  | `ledger:journals:write`   | Edit / delete a draft (409 `LEDGER_IMMUTABLE` if posted)          |
+| POST         | `/ledger/journals/:id/post`             | `ledger:journals:post`    | Post a draft                                                      |
+| POST         | `/ledger/journals/:id/reverse`          | `ledger:journals:reverse` | Exact-mirror reversal `{ reversalDate, reason }`                  |
+| GET          | `/ledger/periods`                       | `ledger:read`             | Periods of a financial year (`fiscalYear=2026-27`)                |
+| POST         | `/ledger/periods/:id/close` · `/reopen` | `ledger:periods:manage`   | With `{ reason }`; audited                                        |
+| GET          | `/ledger/trial-balance`                 | `ledger:read`             | `from`, `to`                                                      |
+| GET          | `/ledger/general-ledger`                | `ledger:read`             | `accountId`, `from`, `to` (≤ 2,000 lines; totals always complete) |
+
+Ledger error codes: `JOURNAL_UNBALANCED` (422, details include `difference`), `PERIOD_CLOSED` (422), `DUPLICATE_POSTING` (409), `LEDGER_IMMUTABLE` (409).
