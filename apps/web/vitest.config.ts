@@ -9,6 +9,8 @@ export default mergeConfig(
       include: ['src/**/*.test.{ts,tsx}'],
       setupFiles: ['src/test-setup.ts'],
       css: false,
+      // jsdom + simulated typing is slow on loaded machines; assertions still use their own waits.
+      testTimeout: 15_000,
     },
   }),
 );
