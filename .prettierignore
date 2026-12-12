@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+node_modules
+dist
+coverage
+playwright-report
+test-results
+apps/api/src/generated
+apps/api/prisma/migrations
+apps/web/src/components/ui
+BusinessOS_Master_Development_Prompt_and_Phase_Plan.md

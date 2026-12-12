@@ -37,3 +37,6 @@ Thumbs.db
 
 # Local copies of SQL scripts containing real passwords
 *.local.sql
+
+# Prisma generated client (regenerated on install/build)
+apps/api/src/generated/

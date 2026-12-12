@@ -1,0 +1,18 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Native build scripts that are allowed to run on install (pnpm 11).
+allowBuilds:
+  '@prisma/engines': true
+  '@scarf/scarf': false
+  '@tailwindcss/oxide': true
+  argon2: true
+  esbuild: true
+  prisma: true
+
+minimumReleaseAgeExclude:
+  - lucide-react@1.90.0
+  - '@playwright/test@1.66.0'
+  - playwright-core@1.66.0
+  - playwright@1.66.0
