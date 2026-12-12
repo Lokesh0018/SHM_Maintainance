@@ -1,5 +1,6 @@
 import type { AuthState, LoginRequest, MfaVerifyRequest, SessionUser } from '@businessos/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createContext, useContext } from 'react';
 import { ApiError, api, setCsrfToken } from '@/lib/api';
 import { AUTH_QUERY_KEY } from '@/lib/query-client';
 
@@ -28,12 +29,18 @@ export function useAuthState() {
   });
 }
 
-/** The signed-in user. Only use under <RequireAuth>, which guarantees it exists. */
+/**
+ * Provided by <RequireAuth> with the signed-in user. Components read the user from context rather
+ * than from the auth query, so a sign-out never re-renders them with an anonymous state before the
+ * guard unmounts them.
+ */
+export const CurrentUserContext = createContext<SessionUser | null>(null);
+
+/** The signed-in user. Only use under <RequireAuth>. */
 export function useCurrentUser(): SessionUser {
-  const { data } = useAuthState();
-  if (data?.status !== 'authenticated')
-    throw new Error('useCurrentUser used outside an authenticated route');
-  return data.user;
+  const user = useContext(CurrentUserContext);
+  if (!user) throw new Error('useCurrentUser must be used under <RequireAuth>');
+  return user;
 }
 
 function useApplyAuthState() {
@@ -75,9 +82,11 @@ export function useLogout() {
     mutationFn: () => api.post<undefined>('/auth/logout'),
     onSettled: () => {
       setCsrfToken(null);
-      // Drop every cached response from the old session before showing the login page.
-      qc.clear();
+      // Update the auth query in place (the route guard observes it and redirects to /login),
+      // then drop every other cached response from the old session. Do not use qc.clear(): it
+      // would detach the guard's observer from the auth query.
       qc.setQueryData(AUTH_QUERY_KEY, { status: 'anonymous' } satisfies ClientAuthState);
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== AUTH_QUERY_KEY[0] });
     },
   });
 }

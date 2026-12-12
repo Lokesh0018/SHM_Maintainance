@@ -3,7 +3,7 @@ import { ShieldAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { EmptyState, ErrorState, FullPageLoader } from '@/components/states';
-import { hasPermission, useAuthState, useCurrentUser } from './auth';
+import { CurrentUserContext, hasPermission, useAuthState, useCurrentUser } from './auth';
 
 /** Client-side route guard. The server enforces the same rules on every API call. */
 export function RequireAuth({
@@ -33,7 +33,7 @@ export function RequireAuth({
   if (data.user.mustChangePassword && !allowPasswordChange) {
     return <Navigate to="/change-password" replace />;
   }
-  return <>{children}</>;
+  return <CurrentUserContext value={data.user}>{children}</CurrentUserContext>;
 }
 
 export function RequirePermission({
