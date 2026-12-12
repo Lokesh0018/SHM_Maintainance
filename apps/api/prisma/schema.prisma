@@ -42,6 +42,10 @@ model User {
   invoices        Invoice[]
   vendorBills     VendorBill[]
   payments        Payment[]
+  credentialRefs  CredentialRef[]
+  maintenanceLogs MaintenanceLog[]
+  renewalEvents   RenewalEvent[]
+  attachments     Attachment[]
 
   @@map("users")
 }
@@ -427,6 +431,7 @@ model Client {
 
   invoices Invoice[]
   payments Payment[]
+  websites Website[]
 
   @@index([name])
   @@index([status, name])
@@ -770,4 +775,301 @@ model PaymentAllocation {
   @@index([invoiceId])
   @@index([vendorBillId])
   @@map("payment_allocations")
+}
+
+// ─────────────────────────── Websites & infrastructure ───────────────────────────
+
+enum WebsiteEnvironment {
+  PRODUCTION
+  STAGING
+  DEVELOPMENT
+}
+
+enum WebsiteStatus {
+  ACTIVE
+  MAINTENANCE
+  PAUSED
+  ARCHIVED
+}
+
+enum AssetStatus {
+  ACTIVE
+  CANCELLED
+}
+
+enum BillingCycle {
+  MONTHLY
+  QUARTERLY
+  ANNUAL
+  BIENNIAL
+  ONE_TIME
+  OTHER
+}
+
+enum MaintenanceCategory {
+  UPDATE
+  BACKUP
+  SECURITY
+  CONTENT
+  PERFORMANCE
+  INCIDENT
+  OTHER
+}
+
+model Website {
+  id          String             @id @default(uuid(7)) @db.Char(36)
+  clientId    String?            @map("client_id") @db.Char(36)
+  name        String             @db.VarChar(160)
+  primaryUrl  String?            @map("primary_url") @db.VarChar(500)
+  techStack   String?            @map("tech_stack") @db.VarChar(200)
+  environment WebsiteEnvironment @default(PRODUCTION)
+  status      WebsiteStatus      @default(ACTIVE)
+  notes       String?            @db.Text
+  createdAt   DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+
+  client          Client?          @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  domains         Domain[]
+  hostingServices HostingService[]
+  sslCertificates SslCertificate[]
+  servers         Server[]
+  maintenanceLogs MaintenanceLog[]
+
+  @@index([clientId])
+  @@index([status, name])
+  @@map("websites")
+}
+
+/// Expiry/renewal dates are business dates (DATE). Costs are reference data; spending is recorded via vendor bills.
+model Domain {
+  id           String      @id @default(uuid(7)) @db.Char(36)
+  websiteId    String      @map("website_id") @db.Char(36)
+  name         String      @unique @db.VarChar(253)
+  registrar    String?     @db.VarChar(120)
+  dnsProvider  String?     @map("dns_provider") @db.VarChar(120)
+  registeredOn DateTime?   @map("registered_on") @db.Date
+  expiresOn    DateTime    @map("expires_on") @db.Date
+  autoRenew    Boolean     @default(false) @map("auto_renew")
+  renewalCost  Decimal?    @map("renewal_cost") @db.Decimal(15, 2)
+  status       AssetStatus @default(ACTIVE)
+  notes        String?     @db.Text
+  createdAt    DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+
+  website         Website          @relation(fields: [websiteId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sslCertificates SslCertificate[]
+
+  @@index([websiteId])
+  @@index([status, expiresOn])
+  @@map("domains")
+}
+
+model HostingService {
+  id           String       @id @default(uuid(7)) @db.Char(36)
+  websiteId    String       @map("website_id") @db.Char(36)
+  provider     String       @db.VarChar(120)
+  plan         String?      @db.VarChar(120)
+  startDate    DateTime?    @map("start_date") @db.Date
+  expiresOn    DateTime     @map("expires_on") @db.Date
+  autoRenew    Boolean      @default(false) @map("auto_renew")
+  cost         Decimal?     @db.Decimal(15, 2)
+  billingCycle BillingCycle @default(ANNUAL) @map("billing_cycle")
+  status       AssetStatus  @default(ACTIVE)
+  notes        String?      @db.Text
+  createdAt    DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([websiteId])
+  @@index([status, expiresOn])
+  @@map("hosting_services")
+}
+
+model SslCertificate {
+  id         String      @id @default(uuid(7)) @db.Char(36)
+  websiteId  String      @map("website_id") @db.Char(36)
+  domainId   String?     @map("domain_id") @db.Char(36)
+  commonName String      @map("common_name") @db.VarChar(253)
+  issuer     String?     @db.VarChar(120)
+  validFrom  DateTime?   @map("valid_from") @db.Date
+  /// Certificate valid-to date.
+  expiresOn  DateTime    @map("expires_on") @db.Date
+  autoRenew  Boolean     @default(false) @map("auto_renew")
+  status     AssetStatus @default(ACTIVE)
+  notes      String?     @db.Text
+  createdAt  DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt  DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  domain  Domain? @relation(fields: [domainId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([websiteId])
+  @@index([status, expiresOn])
+  @@map("ssl_certificates")
+}
+
+model Server {
+  id             String             @id @default(uuid(7)) @db.Char(36)
+  websiteId      String             @map("website_id") @db.Char(36)
+  name           String             @db.VarChar(120)
+  provider       String             @db.VarChar(120)
+  environment    WebsiteEnvironment @default(PRODUCTION)
+  /// Hostname or IP where necessary for operations.
+  hostIdentifier String?            @map("host_identifier") @db.VarChar(253)
+  region         String?            @db.VarChar(80)
+  plan           String?            @db.VarChar(120)
+  expiresOn      DateTime?          @map("expires_on") @db.Date
+  autoRenew      Boolean            @default(false) @map("auto_renew")
+  cost           Decimal?           @db.Decimal(15, 2)
+  billingCycle   BillingCycle       @default(MONTHLY) @map("billing_cycle")
+  status         AssetStatus        @default(ACTIVE)
+  notes          String?            @db.Text
+  createdAt      DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+
+  website     Website         @relation(fields: [websiteId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  credentials CredentialRef[]
+
+  @@index([websiteId])
+  @@index([status, expiresOn])
+  @@map("servers")
+}
+
+/// Server credential: a pointer to an external password manager and/or an AES-256-GCM encrypted
+/// secret (key held outside the database). Secrets are never returned except by the audited reveal endpoint.
+model CredentialRef {
+  id              String   @id @default(uuid(7)) @db.Char(36)
+  serverId        String   @map("server_id") @db.Char(36)
+  label           String   @db.VarChar(120)
+  username        String?  @db.VarChar(120)
+  vaultReference  String?  @map("vault_reference") @db.VarChar(300)
+  secretEncrypted String?  @map("secret_encrypted") @db.Text
+  createdById     String?  @map("created_by_id") @db.Char(36)
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  server    Server @relation(fields: [serverId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy User?  @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([serverId])
+  @@map("credential_refs")
+}
+
+model MaintenanceLog {
+  id              String              @id @default(uuid(7)) @db.Char(36)
+  websiteId       String              @map("website_id") @db.Char(36)
+  performedOn     DateTime            @map("performed_on") @db.Date
+  category        MaintenanceCategory
+  summary         String              @db.VarChar(200)
+  details         String?             @db.Text
+  durationMinutes Int?                @map("duration_minutes")
+  performedBy     String?             @map("performed_by") @db.VarChar(120)
+  createdById     String?             @map("created_by_id") @db.Char(36)
+  createdAt       DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
+
+  website   Website @relation(fields: [websiteId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy User?   @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([websiteId, performedOn])
+  @@index([performedOn])
+  @@map("maintenance_logs")
+}
+
+enum InfraAssetType {
+  DOMAIN
+  HOSTING
+  SSL
+  SERVER
+}
+
+/// Append-only renewal history for domains, hosting, SSL and servers.
+model RenewalEvent {
+  id             String         @id @default(uuid(7)) @db.Char(36)
+  assetType      InfraAssetType @map("asset_type")
+  assetId        String         @map("asset_id") @db.Char(36)
+  websiteId      String?        @map("website_id") @db.Char(36)
+  assetName      String         @map("asset_name") @db.VarChar(253)
+  previousExpiry DateTime?      @map("previous_expiry") @db.Date
+  newExpiry      DateTime       @map("new_expiry") @db.Date
+  renewedOn      DateTime       @map("renewed_on") @db.Date
+  cost           Decimal?       @db.Decimal(15, 2)
+  notes          String?        @db.VarChar(500)
+  createdById    String?        @map("created_by_id") @db.Char(36)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([assetType, assetId])
+  @@index([websiteId])
+  @@map("renewal_events")
+}
+
+// ─────────────────────────── Notifications, attachments, jobs ───────────────────────────
+
+enum NotificationSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+/// In-app notifications. `dedupe_key` is unique, so a retried or repeated job can never duplicate one.
+model Notification {
+  id         String               @id @default(uuid(7)) @db.Char(36)
+  type       String               @db.VarChar(60)
+  severity   NotificationSeverity @default(INFO)
+  title      String               @db.VarChar(200)
+  body       String?              @db.VarChar(1000)
+  linkPath   String?              @map("link_path") @db.VarChar(300)
+  entityType String?              @map("entity_type") @db.VarChar(60)
+  entityId   String?              @map("entity_id") @db.VarChar(64)
+  dedupeKey  String               @unique @map("dedupe_key") @db.VarChar(200)
+  readAt     DateTime?            @map("read_at") @db.DateTime(3)
+  createdAt  DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([readAt, createdAt])
+  @@index([entityType, entityId])
+  @@map("notifications")
+}
+
+/// File metadata; bytes live in private storage under a random key (never a user-supplied path).
+model Attachment {
+  id           String    @id @default(uuid(7)) @db.Char(36)
+  entityType   String    @map("entity_type") @db.VarChar(40)
+  entityId     String    @map("entity_id") @db.Char(36)
+  fileName     String    @map("file_name") @db.VarChar(255)
+  mimeType     String    @map("mime_type") @db.VarChar(120)
+  sizeBytes    Int       @map("size_bytes")
+  sha256       String    @db.Char(64)
+  storageKey   String    @unique @map("storage_key") @db.VarChar(200)
+  uploadedById String?   @map("uploaded_by_id") @db.Char(36)
+  deletedAt    DateTime? @map("deleted_at") @db.DateTime(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  uploadedBy User? @relation(fields: [uploadedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([entityType, entityId])
+  @@map("attachments")
+}
+
+enum JobRunStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+/// One row per background job execution (observability; safe-to-rerun jobs).
+model BackgroundJobRun {
+  id         String       @id @default(uuid(7)) @db.Char(36)
+  jobName    String       @map("job_name") @db.VarChar(80)
+  status     JobRunStatus @default(RUNNING)
+  trigger    String       @db.VarChar(40)
+  startedAt  DateTime     @default(now()) @map("started_at") @db.DateTime(3)
+  finishedAt DateTime?    @map("finished_at") @db.DateTime(3)
+  summary    Json?
+  error      String?      @db.Text
+
+  @@index([jobName, startedAt])
+  @@map("background_job_runs")
 }

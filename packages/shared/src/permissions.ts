@@ -29,6 +29,10 @@ export const PERMISSIONS = {
   BANKING_READ: 'banking:read',
   BANKING_WRITE: 'banking:write',
   REPORTS_READ: 'reports:read',
+  INFRA_READ: 'infra:read',
+  INFRA_WRITE: 'infra:write',
+  INFRA_SECRETS_REVEAL: 'infra:secrets:reveal',
+  NOTIFICATIONS_READ: 'notifications:read',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -61,6 +65,10 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   'banking:read': 'View bank and cash accounts, transfers and reconciliation',
   'banking:write': 'Manage bank accounts, transfers and statement lines',
   'reports:read': 'View financial reports and the dashboard',
+  'infra:read': 'View websites, domains, hosting, SSL, servers and maintenance logs',
+  'infra:write': 'Manage websites and infrastructure records, renewals and reminder settings',
+  'infra:secrets:reveal': 'Reveal stored server credentials (every reveal is audited)',
+  'notifications:read': 'View and dismiss notifications',
 };
 
 export const SUPER_ADMIN_ROLE = 'SUPER_ADMIN';
