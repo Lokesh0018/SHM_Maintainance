@@ -6,6 +6,10 @@ import {
   CalendarRange,
   FileInput,
   FileText,
+  Globe,
+  CalendarClock,
+  Wrench,
+  Bell,
   HandCoins,
   Hourglass,
   Landmark,
@@ -75,6 +79,29 @@ export const NAV_SECTIONS: NavSection[] = [
         to: '/finance/payables',
         icon: Receipt,
         permission: PERMISSIONS.REPORTS_READ,
+      },
+    ],
+  },
+  {
+    label: 'Websites & Infrastructure',
+    items: [
+      {
+        label: 'Websites',
+        to: '/infrastructure/websites',
+        icon: Globe,
+        permission: PERMISSIONS.INFRA_READ,
+      },
+      {
+        label: 'Renewals & Expiry',
+        to: '/infrastructure/renewals',
+        icon: CalendarClock,
+        permission: PERMISSIONS.INFRA_READ,
+      },
+      {
+        label: 'Maintenance Logs',
+        to: '/infrastructure/maintenance',
+        icon: Wrench,
+        permission: PERMISSIONS.INFRA_READ,
       },
     ],
   },
@@ -156,6 +183,12 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: 'Administration',
     items: [
+      {
+        label: 'Notifications',
+        to: '/notifications',
+        icon: Bell,
+        permission: PERMISSIONS.NOTIFICATIONS_READ,
+      },
       {
         label: 'Audit Logs',
         to: '/audit-logs',

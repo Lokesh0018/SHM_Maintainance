@@ -110,6 +110,41 @@ export const api = {
   delete: async <T>(path: string) => (await request<T>('DELETE', path)).data,
 };
 
+/** Multipart upload (the browser sets the boundary); CSRF header included. */
+export async function uploadFile<T>(path: string, form: FormData): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+  let res: Response;
+  try {
+    res = await fetch(`/api/v1${path}`, {
+      method: 'POST',
+      headers,
+      body: form,
+      credentials: 'same-origin',
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      'NETWORK_ERROR',
+      'Cannot reach the server. Check your connection and try again.',
+    );
+  }
+  const json = (await res.json().catch(() => null)) as {
+    data?: T;
+    error?: { code?: string; message?: string; details?: unknown; requestId?: string };
+  } | null;
+  if (!res.ok) {
+    throw new ApiError(
+      res.status,
+      json?.error?.code ?? 'HTTP_ERROR',
+      json?.error?.message ?? `Upload failed (${res.status}).`,
+      json?.error?.details,
+      json?.error?.requestId,
+    );
+  }
+  return json?.data as T;
+}
+
 export function toQueryString(params: Record<string, string | number | undefined | null>): string {
   const search = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {

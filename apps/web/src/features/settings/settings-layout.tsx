@@ -5,12 +5,16 @@ import { cn } from '@/lib/utils';
 const tabs = [
   { to: 'company', label: 'Company profile' },
   { to: 'security', label: 'Security' },
+  { to: 'reminders', label: 'Reminders & jobs' },
 ];
 
 export function SettingsLayout() {
   return (
     <>
-      <PageHeader title="Settings" description="Company profile and account security." />
+      <PageHeader
+        title="Settings"
+        description="Company profile, account security, reminders and background jobs."
+      />
       <nav aria-label="Settings sections" className="mb-6 flex gap-1 border-b">
         {tabs.map((t) => (
           <NavLink

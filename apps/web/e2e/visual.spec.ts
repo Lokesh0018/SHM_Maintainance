@@ -62,4 +62,16 @@ test('capture key screens', async ({ page }, info) => {
   await expect(page.getByRole('heading', { name: 'Trial Balance' })).toBeVisible();
   await expect(page.getByText('Total', { exact: true })).toBeVisible();
   await shot('trial-balance');
+
+  await page.goto('/infrastructure/websites');
+  await expect(page.getByRole('heading', { name: 'Websites' })).toBeVisible();
+  await shot('websites');
+
+  await page.goto('/infrastructure/renewals?days=365');
+  await expect(page.getByRole('heading', { name: 'Renewals & Expiry' })).toBeVisible();
+  await shot('renewals');
+
+  await page.goto('/notifications');
+  await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+  await shot('notifications');
 });

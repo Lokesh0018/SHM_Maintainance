@@ -1,4 +1,10 @@
-import type { ClientDto, PartyDto, PaymentSummaryDto } from '@businessos/shared';
+import {
+  PERMISSIONS,
+  type ClientDto,
+  type PartyDto,
+  type PaymentSummaryDto,
+  type WebsiteSummaryDto,
+} from '@businessos/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, ArrowLeft, Pencil, Plus, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
@@ -17,6 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { toDocView } from '@/features/documents/config';
+import { ExpiryBadge } from '@/features/infrastructure/common';
 import { DocumentStatusBadge, PaymentStatusBadge } from '@/features/documents/status';
 import type { PartyConfig } from './config';
 import { PartyDialog } from './party-dialog';
@@ -45,6 +52,13 @@ export function PartyDetailPage({ config }: { config: PartyConfig }) {
     queryFn: () => api.list<PaymentSummaryDto>(`/payments?partyId=${id}&pageSize=50`),
   });
 
+  const showWebsites = config.kind === 'client' && hasPermission(user, PERMISSIONS.INFRA_READ);
+  const websites = useQuery({
+    queryKey: ['infra', 'websites', 'client', id],
+    queryFn: () =>
+      api.get<WebsiteSummaryDto[]>(`/infrastructure/websites?clientId=${id}&pageSize=100`),
+    enabled: showWebsites,
+  });
   const archive = useMutation({
     mutationFn: () =>
       api.post<PartyDto>(
@@ -198,6 +212,41 @@ export function PartyDetailPage({ config }: { config: PartyConfig }) {
               </div>
             )}
           </Card>
+          {showWebsites && (
+            <Card>
+              <CardHeader className="items-center">
+                <CardTitle>Websites</CardTitle>
+                <Button asChild size="sm" variant="ghost">
+                  <Link to="/infrastructure/websites">All websites</Link>
+                </Button>
+              </CardHeader>
+              {(websites.data?.length ?? 0) === 0 ? (
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">
+                    No websites linked to this client.
+                  </p>
+                </CardContent>
+              ) : (
+                <ul className="divide-y text-sm">
+                  {websites.data?.map((w) => (
+                    <li key={w.id} className="flex items-center gap-3 px-5 py-2.5">
+                      <Link
+                        to={`/infrastructure/websites/${w.id}`}
+                        className="min-w-0 flex-1 truncate font-medium text-primary hover:underline"
+                      >
+                        {w.name}
+                      </Link>
+                      {w.nextExpiry ? (
+                        <ExpiryBadge daysLeft={w.nextExpiry.daysLeft} />
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Nothing tracked</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
           <Card>
             <CardHeader>
               <CardTitle>Payments</CardTitle>

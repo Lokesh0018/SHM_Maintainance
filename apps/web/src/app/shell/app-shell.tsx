@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { useCurrentUser } from '../auth';
 import { Brand, SidebarNav } from './sidebar-nav';
+import { NotificationBell } from './notification-bell';
 import { UserMenu } from './user-menu';
 
 export interface RouteHandle {
@@ -141,6 +142,7 @@ export function AppShell() {
               })}
             </ol>
           </nav>
+          <NotificationBell />
           <UserMenu />
         </header>
 

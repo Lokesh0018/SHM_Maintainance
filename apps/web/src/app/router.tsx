@@ -124,6 +124,21 @@ const financeRoutes: RouteObject[] = [
   ),
 ];
 
+const infrastructureRoutes: RouteObject[] = [
+  page('websites', 'Websites', P.INFRA_READ, () =>
+    import('@/features/infrastructure/websites-page').then((m) => m.WebsitesPage),
+  ),
+  page('websites/:id', 'Website', P.INFRA_READ, () =>
+    import('@/features/infrastructure/website-page').then((m) => m.WebsitePage),
+  ),
+  page('renewals', 'Renewals & Expiry', P.INFRA_READ, () =>
+    import('@/features/infrastructure/renewals-page').then((m) => m.RenewalsPage),
+  ),
+  page('maintenance', 'Maintenance Logs', P.INFRA_READ, () =>
+    import('@/features/infrastructure/maintenance-page').then((m) => m.MaintenancePage),
+  ),
+];
+
 const partyRoutes: RouteObject[] = (['clients', 'vendors'] as const).flatMap((kind) => {
   const isClient = kind === 'clients';
   const perm = isClient ? P.CLIENTS_READ : P.VENDORS_READ;
@@ -194,6 +209,17 @@ export const router = createBrowserRouter([
           },
           ...partyRoutes,
           {
+            path: 'infrastructure',
+            handle: crumb('Infrastructure'),
+            children: [
+              { index: true, element: <Navigate to="websites" replace /> },
+              ...infrastructureRoutes,
+            ],
+          },
+          page('notifications', 'Notifications', P.NOTIFICATIONS_READ, () =>
+            import('@/features/notifications/notifications-page').then((m) => m.NotificationsPage),
+          ),
+          {
             path: 'audit-logs',
             handle: crumb('Audit Logs'),
             lazy: async () => {
@@ -229,6 +255,14 @@ export const router = createBrowserRouter([
                 lazy: async () => ({
                   Component: (await import('@/features/settings/security-settings-page'))
                     .SecuritySettingsPage,
+                }),
+              },
+              {
+                path: 'reminders',
+                handle: crumb('Reminders & jobs'),
+                lazy: async () => ({
+                  Component: (await import('@/features/settings/reminders-settings-page'))
+                    .RemindersSettingsPage,
                 }),
               },
             ],
