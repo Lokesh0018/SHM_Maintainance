@@ -30,6 +30,9 @@
   --info: #1d4ed8;
   --info-soft: #eaf0fe;
   --radius: 0.5rem;
+  /* Chart series (dataviz reference slots 1–2, validated on the white surface). */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
 }
 
 @theme inline {

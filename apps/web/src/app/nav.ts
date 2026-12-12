@@ -1,13 +1,24 @@
 import { PERMISSIONS, type Permission } from '@businessos/shared';
 import {
+  ArrowLeftRight,
   BookOpen,
   BookOpenText,
   CalendarRange,
+  FileInput,
+  FileText,
+  HandCoins,
+  Hourglass,
+  Landmark,
   LayoutDashboard,
   ListTree,
+  Receipt,
   Scale,
   ScrollText,
   Settings,
+  TrendingUp,
+  Truck,
+  Users,
+  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -30,9 +41,97 @@ export interface NavSection {
  * (docs/BUSINESSOS_MASTER_PLAN.md §6, deviation X5: no placeholder navigation).
  */
 export const NAV_SECTIONS: NavSection[] = [
-  { label: null, items: [{ label: 'Overview', to: '/', icon: LayoutDashboard, end: true }] },
+  { label: null, items: [{ label: 'Dashboard', to: '/', icon: LayoutDashboard, end: true }] },
   {
-    label: 'Finance',
+    label: 'Sales',
+    items: [
+      { label: 'Clients', to: '/clients', icon: Users, permission: PERMISSIONS.CLIENTS_READ },
+      {
+        label: 'Invoices',
+        to: '/finance/invoices',
+        icon: FileText,
+        permission: PERMISSIONS.SALES_READ,
+      },
+      {
+        label: 'Receivables',
+        to: '/finance/receivables',
+        icon: Hourglass,
+        permission: PERMISSIONS.REPORTS_READ,
+      },
+    ],
+  },
+  {
+    label: 'Purchases',
+    items: [
+      { label: 'Vendors', to: '/vendors', icon: Truck, permission: PERMISSIONS.VENDORS_READ },
+      {
+        label: 'Bills',
+        to: '/finance/bills',
+        icon: FileInput,
+        permission: PERMISSIONS.PURCHASES_READ,
+      },
+      {
+        label: 'Payables',
+        to: '/finance/payables',
+        icon: Receipt,
+        permission: PERMISSIONS.REPORTS_READ,
+      },
+    ],
+  },
+  {
+    label: 'Banking',
+    items: [
+      {
+        label: 'Payments',
+        to: '/finance/payments',
+        icon: HandCoins,
+        permission: PERMISSIONS.PAYMENTS_READ,
+      },
+      {
+        label: 'Bank & Cash',
+        to: '/finance/bank-accounts',
+        icon: Landmark,
+        permission: PERMISSIONS.BANKING_READ,
+      },
+      {
+        label: 'Transfers',
+        to: '/finance/transfers',
+        icon: ArrowLeftRight,
+        permission: PERMISSIONS.BANKING_READ,
+      },
+    ],
+  },
+  {
+    label: 'Reports',
+    items: [
+      {
+        label: 'Profit & Loss',
+        to: '/finance/profit-loss',
+        icon: TrendingUp,
+        permission: PERMISSIONS.REPORTS_READ,
+      },
+      {
+        label: 'Cash Receipts & Payments',
+        to: '/finance/cash',
+        icon: Wallet,
+        permission: PERMISSIONS.REPORTS_READ,
+      },
+      {
+        label: 'Trial Balance',
+        to: '/finance/trial-balance',
+        icon: Scale,
+        permission: PERMISSIONS.LEDGER_READ,
+      },
+      {
+        label: 'General Ledger',
+        to: '/finance/general-ledger',
+        icon: BookOpen,
+        permission: PERMISSIONS.LEDGER_READ,
+      },
+    ],
+  },
+  {
+    label: 'Accounting',
     items: [
       {
         label: 'Chart of Accounts',
@@ -44,18 +143,6 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Journal Entries',
         to: '/finance/journals',
         icon: BookOpenText,
-        permission: PERMISSIONS.LEDGER_READ,
-      },
-      {
-        label: 'General Ledger',
-        to: '/finance/general-ledger',
-        icon: BookOpen,
-        permission: PERMISSIONS.LEDGER_READ,
-      },
-      {
-        label: 'Trial Balance',
-        to: '/finance/trial-balance',
-        icon: Scale,
         permission: PERMISSIONS.LEDGER_READ,
       },
       {

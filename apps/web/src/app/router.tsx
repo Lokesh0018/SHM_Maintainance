@@ -1,10 +1,151 @@
-import { PERMISSIONS } from '@businessos/shared';
-import { createBrowserRouter, Navigate } from 'react-router';
+import { PERMISSIONS, type Permission } from '@businessos/shared';
+import type { ComponentType } from 'react';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { RouteError } from '@/components/route-error';
 import { RequireAuth, RequirePermission } from './guards';
 import { AppShell, type RouteHandle } from './shell/app-shell';
 
 const crumb = (label: string): RouteHandle => ({ crumb: label });
+
+/** A lazily loaded page guarded by a permission. */
+function page(
+  path: string,
+  label: string,
+  permission: Permission,
+  load: () => Promise<ComponentType>,
+): RouteObject {
+  return {
+    path,
+    handle: crumb(label),
+    lazy: async () => {
+      const Page = await load();
+      return {
+        Component: () => (
+          <RequirePermission permission={permission}>
+            <Page />
+          </RequirePermission>
+        ),
+      };
+    },
+  };
+}
+
+const P = PERMISSIONS;
+const financeRoutes: RouteObject[] = [
+  page('accounts', 'Chart of Accounts', P.LEDGER_READ, () =>
+    import('@/features/finance/accounts-page').then((m) => m.AccountsPage),
+  ),
+  page('journals', 'Journal Entries', P.LEDGER_READ, () =>
+    import('@/features/finance/journals-page').then((m) => m.JournalsPage),
+  ),
+  page('journals/new', 'New journal', P.LEDGER_READ, () =>
+    import('@/features/finance/journal-page').then((m) => m.JournalPage),
+  ),
+  page('journals/:id', 'Journal entry', P.LEDGER_READ, () =>
+    import('@/features/finance/journal-page').then((m) => m.JournalPage),
+  ),
+  page('general-ledger', 'General Ledger', P.LEDGER_READ, () =>
+    import('@/features/finance/general-ledger-page').then((m) => m.GeneralLedgerPage),
+  ),
+  page('trial-balance', 'Trial Balance', P.LEDGER_READ, () =>
+    import('@/features/finance/trial-balance-page').then((m) => m.TrialBalancePage),
+  ),
+  page('periods', 'Periods', P.LEDGER_READ, () =>
+    import('@/features/finance/periods-page').then((m) => m.PeriodsPage),
+  ),
+  ...(['invoices', 'bills'] as const).flatMap((kind) => {
+    const isInvoice = kind === 'invoices';
+    const perm = isInvoice ? P.SALES_READ : P.PURCHASES_READ;
+    const cfg = () =>
+      import('@/features/documents/config').then((m) =>
+        isInvoice ? m.INVOICE_CONFIG : m.BILL_CONFIG,
+      );
+    return [
+      page(kind, isInvoice ? 'Invoices' : 'Bills', perm, async () => {
+        const [{ DocumentsPage }, config] = await Promise.all([
+          import('@/features/documents/documents-page'),
+          cfg(),
+        ]);
+        return () => <DocumentsPage config={config} />;
+      }),
+      ...[`${kind}/new`, `${kind}/:id`].map((path) =>
+        page(
+          path,
+          path.endsWith('new')
+            ? isInvoice
+              ? 'New invoice'
+              : 'New bill'
+            : isInvoice
+              ? 'Invoice'
+              : 'Bill',
+          perm,
+          async () => {
+            const [{ DocumentPage }, config] = await Promise.all([
+              import('@/features/documents/document-page'),
+              cfg(),
+            ]);
+            return () => <DocumentPage key={path} config={config} />;
+          },
+        ),
+      ),
+    ];
+  }),
+  page('payments', 'Payments', P.PAYMENTS_READ, () =>
+    import('@/features/payments/payments-page').then((m) => m.PaymentsPage),
+  ),
+  page('payments/new', 'Record payment', P.PAYMENTS_WRITE, () =>
+    import('@/features/payments/record-payment-page').then((m) => m.RecordPaymentPage),
+  ),
+  page('payments/:id', 'Payment', P.PAYMENTS_READ, () =>
+    import('@/features/payments/payment-page').then((m) => m.PaymentPage),
+  ),
+  page('bank-accounts', 'Bank & Cash', P.BANKING_READ, () =>
+    import('@/features/banking/bank-accounts-page').then((m) => m.BankAccountsPage),
+  ),
+  page('bank-accounts/:id', 'Reconciliation', P.BANKING_READ, () =>
+    import('@/features/banking/bank-account-page').then((m) => m.BankAccountPage),
+  ),
+  page('transfers', 'Transfers', P.BANKING_READ, () =>
+    import('@/features/banking/transfers-page').then((m) => m.TransfersPage),
+  ),
+  page('receivables', 'Receivables', P.REPORTS_READ, async () => {
+    const { AgeingPage } = await import('@/features/reports/ageing-page');
+    return () => <AgeingPage kind="RECEIVABLES" />;
+  }),
+  page('payables', 'Payables', P.REPORTS_READ, async () => {
+    const { AgeingPage } = await import('@/features/reports/ageing-page');
+    return () => <AgeingPage kind="PAYABLES" />;
+  }),
+  page('profit-loss', 'Profit & Loss', P.REPORTS_READ, () =>
+    import('@/features/reports/profit-loss-page').then((m) => m.ProfitLossPage),
+  ),
+  page('cash', 'Cash Receipts & Payments', P.REPORTS_READ, () =>
+    import('@/features/reports/cash-report-page').then((m) => m.CashReportPage),
+  ),
+];
+
+const partyRoutes: RouteObject[] = (['clients', 'vendors'] as const).flatMap((kind) => {
+  const isClient = kind === 'clients';
+  const perm = isClient ? P.CLIENTS_READ : P.VENDORS_READ;
+  const cfg = () =>
+    import('@/features/parties/config').then((m) => (isClient ? m.CLIENT_CONFIG : m.VENDOR_CONFIG));
+  return [
+    page(kind, isClient ? 'Clients' : 'Vendors', perm, async () => {
+      const [{ PartiesPage }, config] = await Promise.all([
+        import('@/features/parties/parties-page'),
+        cfg(),
+      ]);
+      return () => <PartiesPage config={config} />;
+    }),
+    page(`${kind}/:id`, isClient ? 'Client' : 'Vendor', perm, async () => {
+      const [{ PartyDetailPage }, config] = await Promise.all([
+        import('@/features/parties/party-detail-page'),
+        cfg(),
+      ]);
+      return () => <PartyDetailPage config={config} />;
+    }),
+  ];
+});
 
 export const router = createBrowserRouter([
   {
@@ -35,7 +176,7 @@ export const router = createBrowserRouter([
       </RequireAuth>
     ),
     errorElement: <RouteError />,
-    handle: crumb('Overview'),
+    handle: crumb('Dashboard'),
     children: [
       {
         errorElement: <RouteError />,
@@ -49,72 +190,9 @@ export const router = createBrowserRouter([
           {
             path: 'finance',
             handle: crumb('Finance'),
-            children: [
-              { index: true, element: <Navigate to="journals" replace /> },
-              ...(
-                [
-                  [
-                    'accounts',
-                    'Chart of Accounts',
-                    () => import('@/features/finance/accounts-page').then((m) => m.AccountsPage),
-                  ],
-                  [
-                    'journals',
-                    'Journal Entries',
-                    () => import('@/features/finance/journals-page').then((m) => m.JournalsPage),
-                  ],
-                  [
-                    'general-ledger',
-                    'General Ledger',
-                    () =>
-                      import('@/features/finance/general-ledger-page').then(
-                        (m) => m.GeneralLedgerPage,
-                      ),
-                  ],
-                  [
-                    'trial-balance',
-                    'Trial Balance',
-                    () =>
-                      import('@/features/finance/trial-balance-page').then(
-                        (m) => m.TrialBalancePage,
-                      ),
-                  ],
-                  [
-                    'periods',
-                    'Periods',
-                    () => import('@/features/finance/periods-page').then((m) => m.PeriodsPage),
-                  ],
-                ] as const
-              ).map(([path, label, load]) => ({
-                path,
-                handle: crumb(label),
-                lazy: async () => {
-                  const Page = await load();
-                  return {
-                    Component: () => (
-                      <RequirePermission permission={PERMISSIONS.LEDGER_READ}>
-                        <Page />
-                      </RequirePermission>
-                    ),
-                  };
-                },
-              })),
-              ...(['journals/new', 'journals/:id'] as const).map((path) => ({
-                path,
-                handle: crumb(path === 'journals/new' ? 'New journal' : 'Journal entry'),
-                lazy: async () => {
-                  const { JournalPage } = await import('@/features/finance/journal-page');
-                  return {
-                    Component: () => (
-                      <RequirePermission permission={PERMISSIONS.LEDGER_READ}>
-                        <JournalPage />
-                      </RequirePermission>
-                    ),
-                  };
-                },
-              })),
-            ],
+            children: [{ index: true, element: <Navigate to="/" replace /> }, ...financeRoutes],
           },
+          ...partyRoutes,
           {
             path: 'audit-logs',
             handle: crumb('Audit Logs'),
