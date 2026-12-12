@@ -1,21 +1,74 @@
 # BusinessOS — Implementation Status
 
-Last updated: 2026-12-12 (Phase 2)
+Last updated: 2026-12-12 (Phase 3)
 
-| Phase | Name                                       | Status        | Gate                                         |
-| ----- | ------------------------------------------ | ------------- | -------------------------------------------- |
-| 0     | Repository audit and implementation plan   | ☑ Complete    | Reviewed; owner said to continue             |
-| 1     | Foundation and application shell           | ☑ Complete    | Gate passed 2026-12-12                       |
-| 2     | Accounting foundation                      | ☑ Complete    | Gate passed 2026-12-12 · D5 before real data |
-| 3     | Income, expenses, core finance UI          | ☐ Not started | D6, D7 before real invoices                  |
-| 4     | Website and infrastructure                 | ☐ Not started |                                              |
-| 5     | AMC and Razorpay                           | ☐ Not started | D12 test credentials                         |
-| 6     | Projects, marketing, training              | ☐ Not started |                                              |
-| 7     | Sales, purchases, employees, subscriptions | ☐ Not started |                                              |
-| 8     | Reports, exports, automation               | ☐ Not started |                                              |
-| 9     | Production hardening and release           | ☐ Not started | D13–D15                                      |
+| Phase | Name                                       | Status        | Gate                                                 |
+| ----- | ------------------------------------------ | ------------- | ---------------------------------------------------- |
+| 0     | Repository audit and implementation plan   | ☑ Complete    | Reviewed; owner said to continue                     |
+| 1     | Foundation and application shell           | ☑ Complete    | Gate passed 2026-12-12                               |
+| 2     | Accounting foundation                      | ☑ Complete    | Gate passed 2026-12-12 · D5 before real data         |
+| 3     | Income, expenses, core finance UI          | ☑ Complete    | Gate passed 2026-12-12 · D6, D7 before real invoices |
+| 4     | Website and infrastructure                 | ☐ Not started |                                                      |
+| 5     | AMC and Razorpay                           | ☐ Not started | D12 test credentials                                 |
+| 6     | Projects, marketing, training              | ☐ Not started |                                                      |
+| 7     | Sales, purchases, employees, subscriptions | ☐ Not started |                                                      |
+| 8     | Reports, exports, automation               | ☐ Not started |                                                      |
+| 9     | Production hardening and release           | ☐ Not started | D13–D15                                              |
 
 Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLAN.md#4-decisions-that-need-the-owner-or-accountant).
+
+---
+
+## Phase 3: Income, expenses and core finance UI
+
+**Status:** ☑ complete. Verified against MySQL 8.0.43 on 2026-12-12.
+
+### Delivered
+
+- **Clients and vendors:** create, edit, archive/restore, search; outstanding balance and unapplied advance from the sub-ledger; detail pages with documents and payments.
+- **Invoices:** draft → issue (`INV/26-27/00001`, gap-free per FY, ≤ 16 characters) posting Dr AR · Cr revenue per business line · Cr GST output; cancel (exact reversal) while unpaid. Lines with quantity, price, discount, tax (none, IGST, CGST+SGST).
+- **Vendor bills:** draft → record (`BILL/26-27/00001`) posting Dr expense or asset · Dr GST input · Cr AP; duplicate vendor bill numbers per vendor rejected; cash, control and income accounts rejected.
+- **One shared calculation** (`packages/shared/src/documents.ts`) used by the API (authoritative) and the editor preview.
+- **Payments:** receipts and vendor payments with partial allocation; unallocated amounts held as customer/vendor advances; later advance application; void reverses every related posting and restores documents. Documents are locked in a stable order, so concurrent receipts cannot over-allocate.
+- **Banking:** bank and cash accounts (each a cash-type ledger account; opening balance via Opening Balance Equity; last 4 digits only), internal transfers, statement lines with 1:1 matching to ledger lines and a reconciliation view.
+- **Reports:** receivables and payables ageing (by party and document, reconciled to the control accounts), accrual profit and loss with revenue by business line, cash receipts and payments (transfers and opening balances shown separately, reconciled to ledger), CSV exports.
+- **Dashboard:** period presets (today, week, month, quarter, FY, custom; Asia/Kolkata), cash and accrual KPIs, revenue vs expenses and cash-flow trend (each with a table view; palette validated for colour-vision deficiency), revenue by business line, expenses by category, ageing, recent postings. All figures come from the report services; the UI never computes totals.
+- **Integrity:** migration with CHECK constraints (amount paid ≤ total, payment party matches direction, one allocation target) and triggers (issued documents' lines frozen; payments, allocations and transfers cannot be deleted). Manual journals can no longer post to AR, AP or advance accounts.
+
+### Acceptance criteria
+
+| Criterion                                          | Evidence                                                                                                           |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Invoice and payment are distinct                   | Integration: receipts move bank and AR only; revenue unchanged by receipts                                         |
+| Partial payments calculate correctly               | Integration: 4,000 + 6,000 on 10,000 → PARTIALLY_PAID then PAID; over-allocation rejected; E2E part-paid flow      |
+| Vendor bills and payments are distinct             | Integration: bill posts expense/AP; payments clear AP without adding expense                                       |
+| Internal transfers do not inflate revenue/expenses | Integration: P&L totals and cash received/paid unchanged by a transfer                                             |
+| Cash and accrual reports reconcile to the ledger   | Integration: cash report closing = TB cash accounts; P&L = TB income/expense nets; AR/AP ageing = control accounts |
+| Dashboard uses real data only                      | Integration: dashboard KPIs equal the report services; E2E renders it                                              |
+
+### Commands executed and results
+
+| Command                                            | Result                                                                                        |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `prisma migrate deploy`                            | ✅ 2 new migrations; 17 triggers and 26 CHECK constraints in dev; no drift                    |
+| `pnpm --filter @businessos/api db:seed`            | ✅ 26 permissions; Cash and Bank linked as bank accounts                                      |
+| `pnpm test:integration`                            | ✅ 52 passed (17 new finance tests, including concurrency and reconciliation)                 |
+| `pnpm -r test`                                     | ✅ shared 21, api 111, web 14                                                                 |
+| `pnpm test:e2e`                                    | ✅ desktop and mobile, including client → invoice → partial receipt → receivables → dashboard |
+| `pnpm lint`, typecheck, `prettier --check`, builds | ✅ clean                                                                                      |
+
+### Issues found and fixed
+
+- A web unit test timed out at Vitest's 5 s default on the loaded machine; the timeout is now 15 s. It was committed before the run finished; the fix followed in the next commit.
+- Record-payment defaults were set in effects (cascading renders); they are now derived during render.
+- Ageing bars showed a stub for zero amounts; zero values now draw no bar.
+
+### Known limitations
+
+- Party and document pickers load up to 100 active records; a searchable picker is needed beyond that.
+- Ageing uses the current allocation state; documents or payments voided after the as-of date are excluded (noted on the report).
+- Bank statement lines are entered manually; CSV import is Phase 8.
+- GST is supported mechanically but its treatment awaits D6; the editor shows a warning when tax is used.
 
 ---
 

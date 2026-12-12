@@ -15,6 +15,15 @@ Phase 2 implements §1–§3, §5 (I1–I9) and §6 (period close/reopen). Posti
 - The trial balance is cumulative from the first posting until the year-end close (Phase 8).
 - Accounts with postings, and system accounts, cannot change type or become groups; role-mapped accounts cannot be deactivated.
 
+### Phase 3 implementation notes
+
+- Control accounts (roles `ACCOUNTS_RECEIVABLE`, `ACCOUNTS_PAYABLE`, `CUSTOMER_ADVANCES`, `VENDOR_ADVANCES`) accept postings only from documents; manual journals to them are rejected. This keeps I11/I12 true by construction, and the ageing reports verify it on every run.
+- Receipts: Dr bank · Cr AR (allocated) · Cr Customer Advances (unallocated). Later application: Dr Customer Advances · Cr AR. Vendor payments mirror this with AP and Vendor Advances.
+- Cancelling an invoice or bill posts the exact reversal of its issue/record entry; it is allowed only when nothing is allocated to it. Voiding a payment reverses its posting and any advance applications and releases its allocations.
+- Allocations cannot be dated before the document or the payment, and cannot exceed the document's outstanding amount or the payment's available amount.
+- Bank account opening balances post Dr bank · Cr Opening Balance Equity.
+- Cash report categories come from the originating document (reversals inherit the original's category); transfers and opening balances are excluded from "received" and "paid".
+
 ## 1. Principles
 
 1. **Double entry is the source of truth.** All financial figures (P&L, balance sheet, cash flow, AR, AP, dashboard KPIs) are derived from **POSTED** journal lines. Draft entries and operational data (pipeline, contract values) are never presented as actuals.

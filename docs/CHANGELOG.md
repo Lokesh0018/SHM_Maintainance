@@ -4,6 +4,17 @@ All notable changes to BusinessOS are recorded here. Format based on [Keep a Cha
 
 ## [Unreleased]
 
+### Added (Phase 3, 2026-12-12)
+
+- Clients and vendors; invoices and vendor bills with shared line maths (discount, IGST or CGST+SGST); receipts and vendor payments with partial allocation, advances, advance application and void.
+- Bank and cash accounts with opening balances, internal transfers, statement lines and reconciliation view.
+- Receivables/payables ageing reconciled to the ledger, accrual profit and loss, cash receipts and payments, financial dashboard with charts and table views.
+- Control accounts protected from manual journals; document integrity constraints and triggers.
+
+### Fixed
+
+- Web unit test timeout raised to 15 s for slow environments.
+
 ### Added (Phase 2, 2026-12-12)
 
 - Double-entry ledger: chart of accounts (55 starter accounts, 30 posting roles, 6 business verticals), journal entries and lines, monthly accounting periods, gap-free number sequences.

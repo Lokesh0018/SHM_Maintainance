@@ -60,13 +60,30 @@ MySQL 8.0, managed by Prisma 7 migrations (`apps/api/prisma/`). Logical model: [
 
 Creating triggers as a non-SUPER user requires `log_bin_trust_function_creators = 1` (set by `scripts/db/dev-bootstrap.sql`; production setting documented in Phase 9).
 
+## Tables (Phase 3: income, expenses, banking)
+
+| Table                               | Purpose                                                                          | Key constraints                                                                                                                 |
+| ----------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `clients`, `vendors`                | Trading parties (ACTIVE/ARCHIVED)                                                | indexes on name, status                                                                                                         |
+| `invoices`, `invoice_lines`         | Sales documents; lines carry business line, quantity, price, discount, tax split | `invoice_number` unique; CHECK amount_paid ≤ total, due ≥ issue, issued ⇒ numbered and posted; line CHECK total = taxable + tax |
+| `vendor_bills`, `vendor_bill_lines` | Purchase documents; lines debit expense/asset accounts                           | (`vendor_id`, `vendor_bill_number`) unique; same CHECKs as invoices                                                             |
+| `payments`                          | Receipts (client) and disbursements (vendor)                                     | `payment_number` unique; CHECK amount > 0 and party matches direction                                                           |
+| `payment_allocations`               | Payment → exactly one invoice or bill                                            | CHECK amount > 0 and exactly one target; `voided_at` instead of deletion                                                        |
+| `bank_accounts`                     | Banking details for a cash-type ledger account (1:1)                             | `account_id` unique; only last 4 digits stored                                                                                  |
+| `fund_transfers`                    | Transfers between own accounts                                                   | CHECK amount > 0 and from ≠ to                                                                                                  |
+| `bank_statement_lines`              | Statement lines matched 1:1 to ledger lines                                      | `matched_line_id` unique                                                                                                        |
+
+Triggers (migration `20261212140100_document_integrity_rules`): issued invoices and recorded bills cannot be deleted and their lines cannot change; payments, allocations and transfers cannot be deleted (they are voided).
+
 ## Migrations
 
-| Migration                                     | Contents                                                   |
-| --------------------------------------------- | ---------------------------------------------------------- |
-| `20261211120000_init_identity_settings_audit` | Phase 1 tables above + CHECK constraints                   |
-| `20261212100000_ledger_foundation`            | Ledger tables, enums, indexes, RESTRICT foreign keys       |
-| `20261212100100_ledger_integrity_rules`       | Ledger CHECK constraints and immutability/balance triggers |
+| Migration                                     | Contents                                                                                   |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `20261211120000_init_identity_settings_audit` | Phase 1 tables above + CHECK constraints                                                   |
+| `20261212100000_ledger_foundation`            | Ledger tables, enums, indexes, RESTRICT foreign keys                                       |
+| `20261212100100_ledger_integrity_rules`       | Ledger CHECK constraints and immutability/balance triggers                                 |
+| `20261212140000_income_expenses_banking`      | Parties, invoices, bills, payments, allocations, bank accounts, transfers, statement lines |
+| `20261212140100_document_integrity_rules`     | Document CHECK constraints and deletion/immutability triggers                              |
 
 ### Commands
 

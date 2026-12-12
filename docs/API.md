@@ -78,3 +78,26 @@ Routes are declared with `defineRoute()` (`apps/api/src/http/route.ts`) with an 
 | GET          | `/ledger/general-ledger`                | `ledger:read`             | `accountId`, `from`, `to` (≤ 2,000 lines; totals always complete) |
 
 Ledger error codes: `JOURNAL_UNBALANCED` (422, details include `difference`), `PERIOD_CLOSED` (422), `DUPLICATE_POSTING` (409), `LEDGER_IMMUTABLE` (409).
+
+## Endpoints (Phase 3)
+
+| Method                              | Path                                                     | Permission                         | Purpose                                                                                           |
+| ----------------------------------- | -------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------- |
+| GET/POST                            | `/clients`, `/vendors`                                   | `clients:*` / `vendors:*`          | List (q, status, pagination) / create                                                             |
+| GET/PUT                             | `/clients/:id`, `/vendors/:id`                           | read / write                       | Detail with outstanding and advance / update                                                      |
+| POST                                | `/clients/:id/archive` · `/restore` (and vendors)        | write                              | Archive keeps history                                                                             |
+| GET/POST                            | `/invoices`                                              | `sales:read` / `sales:write`       | List (status, partyId, from, to, open, q) / create draft                                          |
+| GET/PUT/DELETE                      | `/invoices/:id`                                          | read / write                       | Detail / edit draft / delete draft                                                                |
+| POST                                | `/invoices/:id/issue` · `/void`                          | `sales:post`                       | Issue (number + posting) / cancel `{ date, reason }`                                              |
+| (same)                              | `/bills…` with `/post`                                   | `purchases:*`                      | Same lifecycle for vendor bills                                                                   |
+| GET/POST                            | `/payments`                                              | `payments:read` / `payments:write` | List / record `{ direction, partyId, paymentDate, amount, bankAccountId, method, allocations[] }` |
+| POST                                | `/payments/:id/allocations`                              | `payments:write`                   | Apply an advance `{ allocationDate, allocations[] }`                                              |
+| POST                                | `/payments/:id/void`                                     | `payments:write`                   | Void `{ date, reason }`                                                                           |
+| GET/POST/PUT                        | `/bank-accounts`, `/bank-accounts/:id`                   | `banking:*`                        | Accounts with ledger balances; create (opening balance) / update                                  |
+| GET/POST                            | `/transfers`, POST `/transfers/:id/void`                 | `banking:*`                        | Internal transfers                                                                                |
+| GET/POST                            | `/bank-accounts/:id/statement-lines`                     | `banking:*`                        | Statement lines (signed amount)                                                                   |
+| DELETE · POST `/match` · `/unmatch` | `/statement-lines/:id`                                   | `banking:write`                    | Remove / match `{ journalLineId }` / unmatch                                                      |
+| GET                                 | `/bank-accounts/:id/reconciliation?asOf=`                | `banking:read`                     | Ledger balance, statement total, unmatched items                                                  |
+| GET                                 | `/reports/receivables?asOf=` · `/reports/payables?asOf=` | `reports:read`                     | Ageing with ledger reconciliation flag                                                            |
+| GET                                 | `/reports/profit-loss?from&to` · `/reports/cash?from&to` | `reports:read`                     | Accrual P&L · cash receipts and payments                                                          |
+| GET                                 | `/dashboard/overview?from&to`                            | `reports:read`                     | KPIs, monthly series, breakdowns, ageing, recent postings                                         |

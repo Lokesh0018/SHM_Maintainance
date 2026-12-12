@@ -6,7 +6,7 @@
 | Company                 | SHM Technologies                                                                                                                    |
 | Normative specification | [`/BusinessOS_Master_Development_Prompt_and_Phase_Plan.md`](../BusinessOS_Master_Development_Prompt_and_Phase_Plan.md) (the "Spec") |
 | Plan version            | 0.1 (Phase 0), 2026-12-11                                                                                                           |
-| Current phase           | **Phase 2 complete; Phase 3 (income, expenses, core finance UI) next**                                                              |
+| Current phase           | **Phase 3 complete; Phase 4 (websites and infrastructure) next**                                                                    |
 
 This document turns the Spec into an executable plan. Where this plan and the Spec disagree, the Spec wins unless a deviation is recorded in [§6 Documented deviations](#6-documented-deviations-from-the-spec).
 
@@ -161,7 +161,7 @@ Tasks: chart of accounts and seed · account-role mappings (no logic tied to cod
 
 **Acceptance:** unbalanced entries cannot post · duplicate source postings rejected · posted entries cannot be edited/deleted (API and DB) · reversal links to and exactly negates original · trial balance debits = credits · posting is atomic (fault-injection test proves rollback).
 
-### Phase 3: Income, expenses and core finance UI ☐
+### Phase 3: Income, expenses and core finance UI ☑
 
 Tasks: clients and vendors CRUD · invoices (draft → issued → partially paid → paid / void via credit note) · vendor bills and expense categories · receipts and payments with partial allocation · cash/bank accounts · fund transfers · receivables/payables with ageing · cash receipts and payments report · accrual P&L · financial dashboard on real APIs · CSV export · reconciliation foundation (manual bank transactions, matching).
 
@@ -207,13 +207,16 @@ Tasks: security review, `pnpm audit`, auth/session/authorization test suites, up
 
 ## 6. Documented deviations from the Spec
 
-| #   | Deviation                                                                                                                                                                                                                            | Reason                                                                                                              |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| X1  | `audit_logs` table and auth-event auditing are created in **Phase 1** rather than Phase 2.                                                                                                                                           | Login/logout/password events need auditing from the first release. Financial audit coverage still lands in Phase 2. |
-| X2  | Spec's logical tables `razorpay_subscriptions`, `razorpay_payments` are **folded** into `subscriptions` and `payments` (provider columns + unique provider IDs). `razorpay_events`, `razorpay_customers`, `razorpay_plans` are kept. | Spec Part G asks to avoid redundant tables; one payment model avoids two sources of truth.                          |
-| X3  | `bank_accounts` is modelled as a 1:1 extension of a ledger `accounts` row (an account with `is_cash_account = true`), not an independent balance holder.                                                                             | Balances must come from the ledger only; no stored balances to drift.                                               |
-| X4  | Cash-flow statement is produced by the **direct method** from cash/bank account journal lines classified by the counter-account's cash-flow category.                                                                                | Matches "based on actual cash/bank movements" and reconciles to the ledger by construction.                         |
-| X5  | Navigation entries for unbuilt modules are hidden, not disabled placeholders.                                                                                                                                                        | Spec rule 3: no decorative/fake controls.                                                                           |
+| #   | Deviation                                                                                                                                                                                                                            | Reason                                                                                                                          |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| X1  | `audit_logs` table and auth-event auditing are created in **Phase 1** rather than Phase 2.                                                                                                                                           | Login/logout/password events need auditing from the first release. Financial audit coverage still lands in Phase 2.             |
+| X2  | Spec's logical tables `razorpay_subscriptions`, `razorpay_payments` are **folded** into `subscriptions` and `payments` (provider columns + unique provider IDs). `razorpay_events`, `razorpay_customers`, `razorpay_plans` are kept. | Spec Part G asks to avoid redundant tables; one payment model avoids two sources of truth.                                      |
+| X3  | `bank_accounts` is modelled as a 1:1 extension of a ledger `accounts` row (an account with `is_cash_account = true`), not an independent balance holder.                                                                             | Balances must come from the ledger only; no stored balances to drift.                                                           |
+| X4  | Cash-flow statement is produced by the **direct method** from cash/bank account journal lines classified by the counter-account's cash-flow category.                                                                                | Matches "based on actual cash/bank movements" and reconciles to the ledger by construction.                                     |
+| X5  | Navigation entries for unbuilt modules are hidden, not disabled placeholders.                                                                                                                                                        | Spec rule 3: no decorative/fake controls.                                                                                       |
+| X6  | Invoice, vendor bill, payment and allocation tables moved from Phase 2 to Phase 3, built with their full lifecycle on the Phase 2 posting engine.                                                                                    | They depend on clients/vendors (Phase 3); building them earlier would have meant placeholder records.                           |
+| X7  | `client_contacts` is not a separate table yet: each client/vendor has one primary contact. `expense_categories` are the expense accounts themselves (bills pick an expense or asset account).                                        | Avoids a duplicate category list that could drift from the chart of accounts; extra contacts arrive with Sales & CRM (Phase 7). |
+| X8  | Issued invoices and recorded bills are cancelled in full by exact reversal (only while unpaid). Partial credit notes and refunds are built with Sales (Phase 7).                                                                     | Full cancellation covers corrections now without inventing credit-note rules before GST treatment is confirmed (D6).            |
 
 ---
 
