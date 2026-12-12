@@ -2,18 +2,18 @@
 
 Last updated: 2026-12-12
 
-| Phase | Name                                       | Status          | Gate                                                                             |
-| ----- | ------------------------------------------ | --------------- | -------------------------------------------------------------------------------- |
-| 0     | Repository audit and implementation plan   | ☑ Complete      | Reviewed; owner said to continue                                                 |
-| 1     | Foundation and application shell           | ◐ Code complete | **Blocked on D1:** migrations, integration and E2E tests need the MySQL dev user |
-| 2     | Accounting foundation                      | ☐ Not started   | Needs Phase 1 gate · D5 before real data                                         |
-| 3     | Income, expenses, core finance UI          | ☐ Not started   | D6, D7 before real invoices                                                      |
-| 4     | Website and infrastructure                 | ☐ Not started   |                                                                                  |
-| 5     | AMC and Razorpay                           | ☐ Not started   | D12 test credentials                                                             |
-| 6     | Projects, marketing, training              | ☐ Not started   |                                                                                  |
-| 7     | Sales, purchases, employees, subscriptions | ☐ Not started   |                                                                                  |
-| 8     | Reports, exports, automation               | ☐ Not started   |                                                                                  |
-| 9     | Production hardening and release           | ☐ Not started   | D13–D15                                                                          |
+| Phase | Name                                       | Status        | Gate                                     |
+| ----- | ------------------------------------------ | ------------- | ---------------------------------------- |
+| 0     | Repository audit and implementation plan   | ☑ Complete    | Reviewed; owner said to continue         |
+| 1     | Foundation and application shell           | ☑ Complete    | Gate passed 2026-12-12                   |
+| 2     | Accounting foundation                      | ☐ Not started | Needs Phase 1 gate · D5 before real data |
+| 3     | Income, expenses, core finance UI          | ☐ Not started | D6, D7 before real invoices              |
+| 4     | Website and infrastructure                 | ☐ Not started |                                          |
+| 5     | AMC and Razorpay                           | ☐ Not started | D12 test credentials                     |
+| 6     | Projects, marketing, training              | ☐ Not started |                                          |
+| 7     | Sales, purchases, employees, subscriptions | ☐ Not started |                                          |
+| 8     | Reports, exports, automation               | ☐ Not started |                                          |
+| 9     | Production hardening and release           | ☐ Not started | D13–D15                                  |
 
 Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLAN.md#4-decisions-that-need-the-owner-or-accountant).
 
@@ -21,7 +21,7 @@ Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLA
 
 ## Phase 1: Foundation and application shell
 
-**Status:** code complete and verified without a database. The exit gate is **not yet met**: the acceptance items that need MySQL (migrations applied, login against a real DB, integration and E2E suites) cannot run until the owner creates the dev database user (decision D1).
+**Status:** ☑ complete. All acceptance criteria verified against MySQL 8.0.43 on 2026-12-12.
 
 ### Decisions applied
 

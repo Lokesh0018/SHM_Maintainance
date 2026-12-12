@@ -2,7 +2,7 @@
 
 Internal operations, maintenance, revenue, expense and financial-control platform for **SHM Technologies**.
 
-> **Status: Phase 1 (foundation and application shell) code complete; database-backed verification pending.** See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+> **Status: Phase 1 (foundation and application shell) complete; Phase 2 (accounting foundation) in progress.** See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
 > BusinessOS is not statutory accounting or GST software; see [docs/ACCOUNTING_RULES.md](docs/ACCOUNTING_RULES.md).
 
 ## What it does
@@ -78,7 +78,7 @@ Sign in at http://localhost:5173. You'll be asked to replace the temporary passw
 pnpm check                 # format:check + lint + typecheck + unit tests
 pnpm test:integration      # API against the real MySQL test database (resets businessos_test)
 pnpm --filter @businessos/web exec playwright install chromium   # once
-E2E_ADMIN_EMAIL=... E2E_ADMIN_PASSWORD=... pnpm test:e2e         # browser tests (desktop + mobile)
+pnpm test:e2e              # browser tests (desktop + mobile) on an isolated stack: API :4100 on the TEST DB, web :5174
 pnpm build                 # production builds
 ```
 

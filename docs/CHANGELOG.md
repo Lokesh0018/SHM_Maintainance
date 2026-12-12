@@ -4,6 +4,16 @@ All notable changes to BusinessOS are recorded here. Format based on [Keep a Cha
 
 ## [Unreleased]
 
+### Verified (Phase 1 gate, 2026-12-12)
+
+- Migration applied to MySQL 8.0.43 with no schema drift; 18 integration and 8 E2E (desktop + mobile) tests passing.
+
+### Fixed
+
+- Sign-out crashed into the error boundary and then failed to redirect (auth state handling).
+- Audit and session IPs stored as IPv4-mapped IPv6.
+- Integration test setup no longer uses the destructive `prisma migrate reset`.
+
 ### Added (Phase 1, 2026-12-12)
 
 - pnpm workspace: `apps/api`, `apps/web`, `packages/shared`; strict TypeScript 6, ESLint 10 (type-checked), Prettier.

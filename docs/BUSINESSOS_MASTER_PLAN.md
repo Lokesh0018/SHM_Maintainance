@@ -6,7 +6,7 @@
 | Company                 | SHM Technologies                                                                                                                    |
 | Normative specification | [`/BusinessOS_Master_Development_Prompt_and_Phase_Plan.md`](../BusinessOS_Master_Development_Prompt_and_Phase_Plan.md) (the "Spec") |
 | Plan version            | 0.1 (Phase 0), 2026-12-11                                                                                                           |
-| Current phase           | **Phase 1: code complete; DB-backed verification blocked on D1**                                                                    |
+| Current phase           | **Phase 2: Accounting foundation (in progress)**                                                                                    |
 
 This document turns the Spec into an executable plan. Where this plan and the Spec disagree, the Spec wins unless a deviation is recorded in [§6 Documented deviations](#6-documented-deviations-from-the-spec).
 
@@ -134,7 +134,7 @@ Each phase ends with: format, lint, typecheck, unit and integration tests (and E
 
 **Exit:** architecture and structure documented · phase plan and acceptance criteria documented · no user work overwritten · setup drafted.
 
-### Phase 1: Foundation and application shell ◐ (code complete; gate blocked on D1)
+### Phase 1: Foundation and application shell ☑
 
 Tasks:
 
