@@ -9,6 +9,7 @@ import { OPERATIONS_DUE_JOB, runOperationsDueJob } from '../operations-due.job.j
 import { processDueEvents } from '../razorpay/events.service.js';
 import type { RazorpayGateway } from '../razorpay/gateway.js';
 import { fetchSettlements } from '../razorpay/settlements.service.js';
+import { runIntegrityJob } from '../system/integrity.service.js';
 
 export interface JobContext {
   db: Db;
@@ -80,6 +81,14 @@ export const JOB_DEFS: JobDef[] = [
       }
       return results;
     },
+  },
+  {
+    name: 'system.integrity',
+    label: 'Financial integrity checks',
+    description:
+      'Balanced entries, sub-ledgers vs control accounts, clearing and payroll balances, gap-free numbers.',
+    scheduled: true,
+    run: ({ db }) => runIntegrityJob(db),
   },
   {
     name: WEBHOOK_JOB,

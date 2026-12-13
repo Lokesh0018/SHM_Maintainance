@@ -19,6 +19,7 @@ import {
 import { emailOverview, retryFailedEmails, saveEmailSettings } from './email/email.service.js';
 import { runRecordedJob } from './jobs/job-runs.js';
 import { JOB_DEFS, jobStatuses } from './jobs/registry.js';
+import { integrityChecks } from './system/integrity.service.js';
 import {
   balanceSheet,
   cashFlow,
@@ -92,6 +93,16 @@ const reportRoutes: AnyRoute[] = [
 ];
 
 const systemRoutes: AnyRoute[] = [
+  defineRoute({
+    method: 'get',
+    path: '/system/integrity',
+    summary: 'Financial invariants over the whole ledger (read-only)',
+    tags: ['System'],
+    access: { kind: 'permission', permission: P.SYSTEM_STATUS_READ },
+    async handler({ deps }) {
+      return { data: await integrityChecks(deps.db) };
+    },
+  }),
   defineRoute({
     method: 'get',
     path: '/system/jobs/status',

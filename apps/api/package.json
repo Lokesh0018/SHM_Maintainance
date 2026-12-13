@@ -19,7 +19,9 @@
     "openapi": "tsx --conditions=@businessos/source src/openapi/write.ts",
     "e2e:server": "tsx --conditions=@businessos/source test/e2e-server.ts",
     "dev:worker": "tsx watch --conditions=@businessos/source --env-file-if-exists=.env src/worker.ts",
-    "start:worker": "node --env-file-if-exists=.env dist/worker.js"
+    "start:worker": "node --env-file-if-exists=.env dist/worker.js",
+    "integrity": "tsx --conditions=@businessos/source --env-file-if-exists=.env src/scripts/integrity-cli.ts",
+    "recover-account": "tsx --conditions=@businessos/source --env-file-if-exists=.env src/scripts/recover-account.ts"
   },
   "dependencies": {
     "@businessos/shared": "workspace:*",

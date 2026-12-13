@@ -208,3 +208,11 @@ export interface MatchSuggestionDto {
     amount: string;
   }[];
 }
+
+/** One financial invariant from GET /system/integrity. */
+export interface IntegrityCheckDto {
+  key: string;
+  label: string;
+  ok: boolean;
+  detail: string;
+}
