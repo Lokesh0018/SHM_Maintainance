@@ -16,9 +16,10 @@ export function createRateLimiters(options: { disabled?: boolean } = {}): {
     throw Errors.rateLimited();
   };
   return {
+    // Per address: a busy single-page session refetching after changes can exceed 300/min.
     api: rateLimit({
       windowMs: 60_000,
-      limit: 300,
+      limit: 600,
       standardHeaders: 'draft-8',
       legacyHeaders: false,
       skip,

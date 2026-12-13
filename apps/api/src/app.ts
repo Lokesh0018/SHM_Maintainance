@@ -15,6 +15,7 @@ import { buildOpenApiDocument } from './openapi/document.js';
 import { allRoutes } from './routes.js';
 import { createRazorpayGateway, type RazorpayGateway } from './modules/razorpay/gateway.js';
 import { mountRazorpayWebhook } from './modules/razorpay/webhook.js';
+import { createMailer, type Mailer } from './modules/email/email.service.js';
 
 export interface AppOptions {
   /** Disable IP rate limiting (integration tests exercise lockout logic directly). */
@@ -24,9 +25,10 @@ export interface AppOptions {
 }
 
 export function createApp(
-  input: Omit<AppDeps, 'storage' | 'razorpay'> & {
+  input: Omit<AppDeps, 'storage' | 'razorpay' | 'mailer'> & {
     storage?: FileStorage;
     razorpay?: RazorpayGateway | null;
+    mailer?: Mailer | null;
   },
   options: AppOptions = {},
 ): Express {
@@ -34,6 +36,7 @@ export function createApp(
     ...input,
     storage: input.storage ?? createLocalStorage(input.env.ATTACHMENTS_DIR),
     razorpay: input.razorpay === undefined ? createRazorpayGateway(input.env) : input.razorpay,
+    mailer: input.mailer === undefined ? createMailer(input.env) : input.mailer,
   };
   const { env, logger } = deps;
   const app = express();

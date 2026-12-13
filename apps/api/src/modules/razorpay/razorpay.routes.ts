@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { defineRoute, type AnyRoute } from '../../http/route.js';
 import { inTransaction } from '../../lib/transactions.js';
 import { runRecordedJob } from '../jobs/job-runs.js';
+import { SETTLEMENT_JOB, WEBHOOK_JOB } from '../jobs/registry.js';
 import { listEvents, processDueEvents, retryEvent } from './events.service.js';
 import {
   fetchSettlements,
@@ -20,8 +21,6 @@ const idParams = z.object({ id: z.uuid() });
 const read = { kind: 'permission', permission: PERMISSIONS.GATEWAY_READ } as const;
 const manage = { kind: 'permission', permission: PERMISSIONS.GATEWAY_MANAGE } as const;
 const tags = ['Razorpay'];
-export const WEBHOOK_JOB = 'razorpay.process_events';
-export const SETTLEMENT_JOB = 'razorpay.fetch_settlements';
 
 export const razorpayRoutes: AnyRoute[] = [
   defineRoute({

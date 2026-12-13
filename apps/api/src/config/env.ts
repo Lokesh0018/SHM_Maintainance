@@ -72,6 +72,16 @@ const envSchema = z
     RAZORPAY_KEY_SECRET: optionalSecret,
     RAZORPAY_WEBHOOK_SECRET: optionalSecret,
     RAZORPAY_LIVE_APPROVED: booleanFromString.default(false),
+    /** Outgoing email (Phase 8). Optional: without SMTP_HOST, email notifications stay off. */
+    SMTP_HOST: optionalSecret,
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+    /** true = implicit TLS (port 465); false = STARTTLS upgrade (587), which is required. */
+    SMTP_SECURE: booleanFromString.default(false),
+    SMTP_USER: optionalSecret,
+    SMTP_PASSWORD: optionalSecret,
+    EMAIL_FROM: optionalSecret.pipe(
+      z.email({ error: 'EMAIL_FROM must be an email address' }).optional(),
+    ),
   })
   .superRefine((env, ctx) => {
     if ((env.RAZORPAY_KEY_ID === undefined) !== (env.RAZORPAY_KEY_SECRET === undefined)) {
@@ -86,6 +96,13 @@ const envSchema = z
         code: 'custom',
         path: ['RAZORPAY_KEY_ID'],
         message: `RAZORPAY_MODE is ${env.RAZORPAY_MODE} but the key is not a ${env.RAZORPAY_MODE} key`,
+      });
+    }
+    if (env.SMTP_HOST && !env.EMAIL_FROM) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['EMAIL_FROM'],
+        message: 'Set EMAIL_FROM when SMTP_HOST is set',
       });
     }
     if (env.RAZORPAY_MODE === 'live' && !env.RAZORPAY_LIVE_APPROVED) {

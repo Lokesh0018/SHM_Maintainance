@@ -1,15 +1,11 @@
-import { addDays, businessToday } from '@businessos/shared';
 import { loadEnv } from './config/env.js';
 import { createDb } from './lib/db.js';
 import { createLogger } from './lib/logger.js';
+import { createMailer } from './modules/email/email.service.js';
 import { runRecordedJob } from './modules/jobs/job-runs.js';
-import { REMINDER_JOB, runExpiryReminders } from './modules/infrastructure/reminders.job.js';
-import { AMC_DUE_JOB, runAmcDueJob } from './modules/amc/amc-due.job.js';
-import { OPERATIONS_DUE_JOB, runOperationsDueJob } from './modules/operations-due.job.js';
+import { JOB_DEFS, type JobContext } from './modules/jobs/registry.js';
 import { processDueEvents } from './modules/razorpay/events.service.js';
 import { createRazorpayGateway } from './modules/razorpay/gateway.js';
-import { SETTLEMENT_JOB } from './modules/razorpay/razorpay.routes.js';
-import { fetchSettlements } from './modules/razorpay/settlements.service.js';
 
 /**
  * Background worker: a separate process from the HTTP API (ARCHITECTURE.md §4.7). Scheduled jobs are
@@ -18,31 +14,12 @@ import { fetchSettlements } from './modules/razorpay/settlements.service.js';
 const env = loadEnv();
 const logger = createLogger(env).child({ process: 'worker' });
 const db = createDb(env.DATABASE_URL, 2);
-
 const razorpay = createRazorpayGateway(env);
-const SYSTEM = { userId: null, meta: null };
-
-const JOBS: { name: string; run: () => Promise<unknown> }[] = [
-  { name: REMINDER_JOB, run: () => runExpiryReminders(db, businessToday()) },
-  { name: AMC_DUE_JOB, run: () => runAmcDueJob(db) },
-  { name: OPERATIONS_DUE_JOB, run: () => runOperationsDueJob(db) },
-  ...(razorpay
-    ? [
-        {
-          // Settlements usually arrive T+2; re-reading the last 4 days is idempotent.
-          name: SETTLEMENT_JOB,
-          run: async () => {
-            const results = [];
-            for (let back = 3; back >= 0; back--) {
-              const day = addDays(businessToday(), -back);
-              results.push({ day, ...(await fetchSettlements(db, razorpay, day, SYSTEM)) });
-            }
-            return results;
-          },
-        },
-      ]
-    : []),
-];
+const ctx: JobContext = { db, logger, env, razorpay, mailer: createMailer(env) };
+const JOBS = JOB_DEFS.filter((j) => j.scheduled).map((j) => ({
+  name: j.name,
+  run: () => j.run(ctx),
+}));
 
 let running = false;
 let stopping = false;
