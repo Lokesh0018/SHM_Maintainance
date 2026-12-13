@@ -29,6 +29,10 @@ export const ATTACHMENT_PERMISSIONS: Record<
   vendor_bill: { read: PERMISSIONS.PURCHASES_READ, write: PERMISSIONS.PURCHASES_WRITE },
   client: { read: PERMISSIONS.CLIENTS_READ, write: PERMISSIONS.CLIENTS_WRITE },
   vendor: { read: PERMISSIONS.VENDORS_READ, write: PERMISSIONS.VENDORS_WRITE },
+  purchase_order: { read: PERMISSIONS.PURCHASES_READ, write: PERMISSIONS.PURCHASES_WRITE },
+  quotation: { read: PERMISSIONS.CRM_READ, write: PERMISSIONS.CRM_WRITE },
+  software_subscription: { read: PERMISSIONS.SOFTWARE_READ, write: PERMISSIONS.SOFTWARE_WRITE },
+  employee: { read: PERMISSIONS.HR_READ, write: PERMISSIONS.HR_WRITE },
 };
 
 export function assertAttachmentAccess(
@@ -63,6 +67,14 @@ async function entityExists(db: Db, type: AttachmentEntityType, id: string): Pro
       return (await db.client.findUnique(where)) !== null;
     case 'vendor':
       return (await db.vendor.findUnique(where)) !== null;
+    case 'purchase_order':
+      return (await db.purchaseOrder.findUnique(where)) !== null;
+    case 'quotation':
+      return (await db.quotation.findUnique(where)) !== null;
+    case 'software_subscription':
+      return (await db.softwareSubscription.findUnique(where)) !== null;
+    case 'employee':
+      return (await db.employee.findUnique(where)) !== null;
   }
 }
 

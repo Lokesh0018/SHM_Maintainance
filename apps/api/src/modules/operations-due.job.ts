@@ -16,7 +16,7 @@ export const OPERATIONS_DUE_JOB = 'operations.due_reminders';
 export async function runOperationsDueJob(
   db: Db,
   today = businessToday(),
-): Promise<{ renewals: number; milestones: number; installments: number }> {
+): Promise<Record<string, number>> {
   const notes: NewNotification[] = [];
   const renewals = await db.marketingContract.findMany({
     where: {
@@ -77,10 +77,44 @@ export async function runOperationsDueJob(
       dedupeKey: `training:installment:${i.id}:${date}`,
     });
   }
+  const software = await db.softwareSubscription.findMany({
+    where: { status: 'ACTIVE', renewalDate: { lte: horizon } },
+  });
+  for (const sw of software) {
+    const date = isoFromDate(sw.renewalDate);
+    notes.push({
+      type: 'software.renewal_due',
+      severity: date < today ? 'WARNING' : 'INFO',
+      title: `Software renewal · ${sw.provider} ${sw.product}`,
+      body: `Renews on ${date}${sw.autoRenew ? ' (auto-renew)' : ''}. Record the renewal and its bill.`,
+      linkPath: '/software',
+      entityType: 'software_subscription',
+      entityId: sw.id,
+      dedupeKey: `software:renewal:${sw.id}:${date}`,
+    });
+  }
+  const followUps = await db.lead.findMany({
+    where: { nextFollowUp: { lte: dateFromIso(today) }, status: { notIn: ['WON', 'LOST'] } },
+  });
+  for (const l of followUps) {
+    const date = l.nextFollowUp ? isoFromDate(l.nextFollowUp) : today;
+    notes.push({
+      type: 'crm.follow_up_due',
+      severity: date < today ? 'WARNING' : 'INFO',
+      title: `Follow up · ${l.companyName}`,
+      body: `${l.title} (${l.leadNumber}) — follow-up was due ${date}.`,
+      linkPath: `/sales/leads/${l.id}`,
+      entityType: 'lead',
+      entityId: l.id,
+      dedupeKey: `crm:follow-up:${l.id}:${date}`,
+    });
+  }
   await createNotifications(db, notes);
   return {
     renewals: renewals.length,
     milestones: milestones.length,
     installments: installments.length,
+    software: software.length,
+    followUps: followUps.length,
   };
 }

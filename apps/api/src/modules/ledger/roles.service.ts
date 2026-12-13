@@ -26,6 +26,9 @@ export const CONTROL_ROLES: readonly AccountRole[] = [
   'VENDOR_ADVANCES',
   // Client advertising money is tracked per contract by the marketing module (Phase 6).
   'CLIENT_FUNDS_HELD',
+  // Salary payable and employee advances are tracked per employee by payroll (Phase 7).
+  'SALARY_PAYABLE',
+  'EMPLOYEE_ADVANCES',
 ];
 
 export async function controlAccountIds(tx: Db | Tx): Promise<Set<string>> {

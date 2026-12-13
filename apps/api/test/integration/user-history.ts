@@ -22,4 +22,5 @@ export const USER_HAS_NO_HISTORY = {
   subscriptions: { none: {} },
   revenueAdjustments: { none: {} },
   clientFundTxns: { none: {} },
+  leadActivities: { none: {} },
 } satisfies Prisma.UserWhereInput;
