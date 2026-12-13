@@ -5,6 +5,8 @@ const email = process.env.E2E_ADMIN_EMAIL ?? '';
 const password = process.env.E2E_ADMIN_PASSWORD ?? '';
 
 test('capture key screens', async ({ page }, info) => {
+  // Many full-page screenshots: allow more than the default per-test timeout.
+  test.setTimeout(300_000);
   const shot = (name: string) =>
     page.screenshot({
       path: `test-results/screens/${info.project.name}-${name}.png`,
@@ -111,6 +113,18 @@ test('capture key screens', async ({ page }, info) => {
     const link = page.locator('tbody a').first();
     await expect(link).toBeVisible();
     await link.click();
+    await page.waitForLoadState('networkidle');
+    await shot(name);
+  }
+
+  for (const [path, name, heading] of [
+    ['/sales/pipeline', 'pipeline', 'Sales Pipeline'],
+    ['/people/payroll', 'payroll', 'Monthly Payroll'],
+    ['/software', 'software', 'Software Subscriptions'],
+    ['/finance/purchase-orders', 'purchase-orders', 'Purchase Orders'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
     await page.waitForLoadState('networkidle');
     await shot(name);
   }

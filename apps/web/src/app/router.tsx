@@ -122,8 +122,51 @@ const financeRoutes: RouteObject[] = [
   page('cash', 'Cash Receipts & Payments', P.REPORTS_READ, () =>
     import('@/features/reports/cash-report-page').then((m) => m.CashReportPage),
   ),
+  page('purchase-orders', 'Purchase Orders', P.PURCHASES_READ, () =>
+    import('@/features/purchases/purchase-order-pages').then((m) => m.PurchaseOrdersPage),
+  ),
+  page('purchase-orders/new', 'New purchase order', P.PURCHASES_WRITE, () =>
+    import('@/features/purchases/purchase-order-pages').then((m) => m.NewPurchaseOrderPage),
+  ),
+  page('purchase-orders/:id', 'Purchase order', P.PURCHASES_READ, () =>
+    import('@/features/purchases/purchase-order-pages').then((m) => m.PurchaseOrderPage),
+  ),
   page('razorpay', 'Razorpay', P.GATEWAY_READ, () =>
     import('@/features/razorpay/razorpay-page').then((m) => m.RazorpayPage),
+  ),
+];
+
+const sales = () => import('@/features/sales/sales-pages');
+const people = () => import('@/features/people/people-pages');
+const resourceRoutes: RouteObject[] = [
+  {
+    path: 'sales',
+    handle: crumb('Sales'),
+    children: [
+      { index: true, element: <Navigate to="pipeline" replace /> },
+      page('pipeline', 'Pipeline', P.CRM_READ, () => sales().then((m) => m.PipelinePage)),
+      page('leads/:id', 'Lead', P.CRM_READ, () => sales().then((m) => m.LeadPage)),
+      page('quotations', 'Quotations', P.CRM_READ, () => sales().then((m) => m.QuotationsPage)),
+      page('quotations/new', 'New quotation', P.CRM_WRITE, () =>
+        sales().then((m) => m.NewQuotationPage),
+      ),
+      page('quotations/:id', 'Quotation', P.CRM_READ, () => sales().then((m) => m.QuotationPage)),
+      page('orders', 'Sales Orders', P.CRM_READ, () => sales().then((m) => m.SalesOrdersPage)),
+      page('orders/:id', 'Sales order', P.CRM_READ, () => sales().then((m) => m.SalesOrderPage)),
+    ],
+  },
+  {
+    path: 'people',
+    handle: crumb('People'),
+    children: [
+      { index: true, element: <Navigate to="employees" replace /> },
+      page('employees', 'Employees', P.HR_READ, () => people().then((m) => m.EmployeesPage)),
+      page('employees/:id', 'Employee', P.HR_READ, () => people().then((m) => m.EmployeePage)),
+      page('payroll', 'Payroll', P.HR_READ, () => people().then((m) => m.PayrollPage)),
+    ],
+  },
+  page('software', 'Software', P.SOFTWARE_READ, () =>
+    import('@/features/software/software-page').then((m) => m.SoftwarePage),
   ),
 ];
 
@@ -270,6 +313,7 @@ export const router = createBrowserRouter([
             ],
           },
           ...opsRoutes,
+          ...resourceRoutes,
           {
             path: 'amc',
             handle: crumb('AMC'),

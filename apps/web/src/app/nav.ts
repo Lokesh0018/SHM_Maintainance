@@ -10,6 +10,12 @@ import {
   CalendarClock,
   Wrench,
   Bell,
+  AppWindow,
+  ClipboardCheck,
+  FileSpreadsheet,
+  ShoppingCart,
+  Target,
+  UserRound,
   Building2,
   Factory,
   GraduationCap,
@@ -57,6 +63,19 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Sales',
     items: [
       { label: 'Clients', to: '/clients', icon: Users, permission: PERMISSIONS.CLIENTS_READ },
+      { label: 'Pipeline', to: '/sales/pipeline', icon: Target, permission: PERMISSIONS.CRM_READ },
+      {
+        label: 'Quotations',
+        to: '/sales/quotations',
+        icon: FileSpreadsheet,
+        permission: PERMISSIONS.CRM_READ,
+      },
+      {
+        label: 'Sales Orders',
+        to: '/sales/orders',
+        icon: ShoppingCart,
+        permission: PERMISSIONS.CRM_READ,
+      },
       {
         label: 'Invoices',
         to: '/finance/invoices',
@@ -76,6 +95,12 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: 'Vendors', to: '/vendors', icon: Truck, permission: PERMISSIONS.VENDORS_READ },
       {
+        label: 'Purchase Orders',
+        to: '/finance/purchase-orders',
+        icon: ClipboardCheck,
+        permission: PERMISSIONS.PURCHASES_READ,
+      },
+      {
         label: 'Bills',
         to: '/finance/bills',
         icon: FileInput,
@@ -86,6 +111,24 @@ export const NAV_SECTIONS: NavSection[] = [
         to: '/finance/payables',
         icon: Receipt,
         permission: PERMISSIONS.REPORTS_READ,
+      },
+    ],
+  },
+  {
+    label: 'People & Tools',
+    items: [
+      {
+        label: 'Employees',
+        to: '/people/employees',
+        icon: UserRound,
+        permission: PERMISSIONS.HR_READ,
+      },
+      { label: 'Payroll', to: '/people/payroll', icon: Wallet, permission: PERMISSIONS.HR_READ },
+      {
+        label: 'Software',
+        to: '/software',
+        icon: AppWindow,
+        permission: PERMISSIONS.SOFTWARE_READ,
       },
     ],
   },

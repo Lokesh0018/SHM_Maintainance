@@ -317,10 +317,16 @@ export function WebsiteDialog({
   onSaved?: (id: string) => void;
 }) {
   const qc = useQueryClient();
+  const [clientSearch, setClientSearch] = useState('');
   const clients = useQuery({
-    queryKey: ['/clients', 'active-options'],
-    queryFn: () => api.get<ClientDto[]>('/clients?status=ACTIVE&pageSize=100'),
+    queryKey: ['/clients', 'active-options', clientSearch],
+    queryFn: () =>
+      api.get<ClientDto[]>(
+        `/clients?status=ACTIVE&pageSize=50&q=${encodeURIComponent(clientSearch.trim())}`,
+      ),
   });
+  const currentClient =
+    (website?.client as { id: string; name: string } | null | undefined) ?? null;
   const [formError, setFormError] = useState<string | null>(null);
   const defaults = {
     clientId: '',
@@ -348,6 +354,9 @@ export function WebsiteDialog({
       kind: 'select',
       options: [
         { value: '', label: 'Internal (no client)' },
+        ...(currentClient && !clients.data?.some((c) => c.id === currentClient.id)
+          ? [{ value: currentClient.id, label: currentClient.name }]
+          : []),
         ...(clients.data ?? []).map((c) => ({ value: c.id, label: c.name })),
       ],
     },
@@ -416,6 +425,14 @@ export function WebsiteDialog({
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="grid gap-4 sm:grid-cols-2">
+            <Input
+              type="search"
+              className="sm:col-span-2"
+              aria-label="Find client"
+              placeholder="Type to find the client, then choose it below"
+              value={clientSearch}
+              onChange={(e) => setClientSearch(e.target.value)}
+            />
             {formError && (
               <Alert tone="danger" className="sm:col-span-2">
                 <AlertCircle aria-hidden />

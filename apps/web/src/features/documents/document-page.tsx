@@ -166,9 +166,13 @@ function DocumentEditor({ config, doc }: { config: DocConfig; doc: AnyDoc | null
   const [formError, setFormError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'post' | 'delete' | null>(null);
 
+  const [partySearch, setPartySearch] = useState('');
   const parties = useQuery({
-    queryKey: [config.partyApi, 'active-options'],
-    queryFn: () => api.get<PartyDto[]>(`${config.partyApi}?status=ACTIVE&pageSize=100`),
+    queryKey: [config.partyApi, 'active-options', partySearch],
+    queryFn: () =>
+      api.get<PartyDto[]>(
+        `${config.partyApi}?status=ACTIVE&pageSize=50&q=${encodeURIComponent(partySearch.trim())}`,
+      ),
   });
   const verticals = useQuery({
     queryKey: ['ledger', 'verticals'],
@@ -235,6 +239,19 @@ function DocumentEditor({ config, doc }: { config: DocConfig; doc: AnyDoc | null
           lines: [emptyLine],
         },
   });
+  const chosenPartyId = useWatch({ control: form.control, name: 'partyId' });
+  // A party chosen earlier (or passed in the link) stays listed whatever the search shows.
+  const chosenParty = useQuery({
+    queryKey: [config.partyApi, 'one', chosenPartyId],
+    queryFn: () => api.get<PartyDto>(`${config.partyApi}/${chosenPartyId}`),
+    enabled: Boolean(chosenPartyId) && !parties.data?.some((p) => p.id === chosenPartyId),
+  });
+  const partyOptions = [
+    ...(chosenParty.data && !parties.data?.some((p) => p.id === chosenParty.data.id)
+      ? [chosenParty.data]
+      : []),
+    ...(parties.data ?? []),
+  ];
   const { fields, append, remove } = useFieldArray({ control: form.control, name: 'lines' });
   const lines = useWatch({ control: form.control, name: 'lines' });
   const previews = lines.map(previewLine);
@@ -375,14 +392,22 @@ function DocumentEditor({ config, doc }: { config: DocConfig; doc: AnyDoc | null
               >
                 <select className={selectClass} {...form.register('partyId')}>
                   <option value="">Select {config.partyLabel.toLowerCase()}…</option>
-                  {(parties.data ?? []).map((p) => (
+                  {partyOptions.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                     </option>
                   ))}
                 </select>
               </FormField>
-              {(parties.data?.length ?? 0) === 0 && !parties.isPending && (
+              <Input
+                type="search"
+                className="mt-1.5"
+                aria-label={`Find ${config.partyLabel.toLowerCase()}`}
+                placeholder={`Type to find a ${config.partyLabel.toLowerCase()}`}
+                value={partySearch}
+                onChange={(e) => setPartySearch(e.target.value)}
+              />
+              {(parties.data?.length ?? 0) === 0 && !parties.isPending && !partySearch && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   No {config.partyLabel.toLowerCase()}s yet.{' '}
                   <Link className="text-primary hover:underline" to={config.partyRoute}>
