@@ -16,3 +16,9 @@ minimumReleaseAgeExclude:
   - '@playwright/test@1.66.0'
   - playwright-core@1.66.0
   - playwright@1.66.0
+
+# Security overrides for transitive dependencies (Phase 9 audit, 2026-12-13):
+# effect ≤3.22.0 ReDoS (via Prisma config); minimatch <11.0.8 ReDoS/escape bugs (via write-excel-file).
+overrides:
+  effect: '>=3.22.1 <4'
+  minimatch: '>=11.0.8 <12'
