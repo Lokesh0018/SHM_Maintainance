@@ -131,6 +131,21 @@ const financeRoutes: RouteObject[] = [
   page('purchase-orders/:id', 'Purchase order', P.PURCHASES_READ, () =>
     import('@/features/purchases/purchase-order-pages').then((m) => m.PurchaseOrderPage),
   ),
+  ...(
+    [
+      ['balance-sheet', 'Balance Sheet', 'BalanceSheetPage'],
+      ['cash-flow', 'Cash Flow', 'CashFlowPage'],
+      ['recurring-revenue', 'Recurring Revenue', 'RecurringRevenuePage'],
+      ['renewal-forecast', 'Renewal Forecast', 'RenewalForecastPage'],
+    ] as const
+  ).map(([path, label, name]) =>
+    page(path, label, P.REPORTS_READ, () =>
+      import('@/features/reports/statements-pages').then((m) => m[name]),
+    ),
+  ),
+  page('salary-summary', 'Salary Summary', P.HR_READ, () =>
+    import('@/features/reports/statements-pages').then((m) => m.SalarySummaryPage),
+  ),
   page('razorpay', 'Razorpay', P.GATEWAY_READ, () =>
     import('@/features/razorpay/razorpay-page').then((m) => m.RazorpayPage),
   ),
@@ -165,6 +180,9 @@ const resourceRoutes: RouteObject[] = [
       page('payroll', 'Payroll', P.HR_READ, () => people().then((m) => m.PayrollPage)),
     ],
   },
+  page('system/jobs', 'Background Jobs', P.SYSTEM_STATUS_READ, () =>
+    import('@/features/system/jobs-page').then((m) => m.JobsPage),
+  ),
   page('software', 'Software', P.SOFTWARE_READ, () =>
     import('@/features/software/software-page').then((m) => m.SoftwarePage),
   ),
@@ -358,6 +376,14 @@ export const router = createBrowserRouter([
                 lazy: async () => ({
                   Component: (await import('@/features/settings/security-settings-page'))
                     .SecuritySettingsPage,
+                }),
+              },
+              {
+                path: 'email',
+                handle: crumb('Email'),
+                lazy: async () => ({
+                  Component: (await import('@/features/settings/email-settings-page'))
+                    .EmailSettingsPage,
                 }),
               },
               {

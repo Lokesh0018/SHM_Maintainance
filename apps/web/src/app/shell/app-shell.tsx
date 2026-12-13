@@ -64,7 +64,7 @@ export function AppShell() {
       {/* Desktop sidebar */}
       <aside
         className={cn(
-          'sticky top-0 hidden h-dvh shrink-0 flex-col bg-navy transition-[width] duration-200 lg:flex',
+          'sticky top-0 hidden h-dvh shrink-0 flex-col bg-navy transition-[width] duration-200 lg:flex print:!hidden',
           collapsed ? 'w-[68px]' : 'w-60',
         )}
       >
@@ -91,7 +91,7 @@ export function AppShell() {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-surface-raised/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-surface-raised/80 lg:px-6">
+        <header className="sticky top-0 z-30 flex h-14 print:hidden items-center gap-3 border-b bg-surface-raised/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-surface-raised/80 lg:px-6">
           <Button
             variant="ghost"
             size="icon-sm"
@@ -136,7 +136,7 @@ export function AppShell() {
 
         <main
           id="main"
-          className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 lg:px-8 lg:py-8"
+          className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 lg:px-8 lg:py-8 print:max-w-none print:p-0"
           tabIndex={-1}
         >
           <Suspense key={location.pathname} fallback={<PageSkeleton />}>

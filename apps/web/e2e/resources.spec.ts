@@ -68,7 +68,7 @@ test.describe('sales pipeline and payroll', () => {
     await page.getByRole('button', { name: 'Prepare drafts' }).click();
     const row = page.locator('li', { hasText: name });
     await row.getByRole('button', { name: 'Accrue' }).click();
-    await expect(row.getByText('accrued')).toBeVisible();
+    await expect(row.getByText('accrued', { exact: true }).first()).toBeVisible();
     await row.getByRole('button', { name: 'Pay' }).click();
     await page.getByRole('combobox', { name: 'Paid from' }).selectOption({ index: 1 });
     await page.getByRole('button', { name: 'Record payment' }).click();

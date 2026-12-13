@@ -128,4 +128,16 @@ test('capture key screens', async ({ page }, info) => {
     await page.waitForLoadState('networkidle');
     await shot(name);
   }
+
+  for (const [path, name, heading] of [
+    ['/finance/balance-sheet', 'balance-sheet', 'Balance Sheet'],
+    ['/finance/cash-flow', 'cash-flow', 'Cash Flow Statement'],
+    ['/finance/recurring-revenue', 'recurring-revenue', 'Recurring Revenue'],
+    ['/system/jobs', 'jobs', 'Background Jobs'],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await shot(name);
+  }
 });

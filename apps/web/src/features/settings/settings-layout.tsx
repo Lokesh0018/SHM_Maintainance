@@ -6,6 +6,7 @@ const tabs = [
   { to: 'company', label: 'Company profile' },
   { to: 'security', label: 'Security' },
   { to: 'reminders', label: 'Reminders & jobs' },
+  { to: 'email', label: 'Email' },
 ];
 
 export function SettingsLayout() {

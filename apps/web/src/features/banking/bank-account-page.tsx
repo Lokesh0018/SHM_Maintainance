@@ -1,3 +1,4 @@
+import { StatementTools } from './statement-import';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   PERMISSIONS,
@@ -270,9 +271,9 @@ export function BankAccountPage() {
           </ul>
         </Card>
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">
-        Bank statement CSV import arrives with Phase 8; lines are entered manually for now.
-      </p>
+      <div className="mt-4">
+        <StatementTools bankAccountId={id} canWrite={canWrite} />
+      </div>
     </>
   );
 }

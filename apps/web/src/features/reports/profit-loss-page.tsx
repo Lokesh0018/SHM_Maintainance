@@ -1,16 +1,14 @@
 import type { ProfitLossDto } from '@businessos/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Download } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router';
+import { ExportButtons } from '@/components/export-buttons';
 import { currentFyRange, DateRangeFields, type DateRange } from '@/components/finance/date-range';
 import { Money } from '@/components/finance/money';
 import { PageHeader } from '@/components/page-header';
 import { ErrorState } from '@/components/states';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api, toQueryString } from '@/lib/api';
-import { downloadCsv, toCsv } from '@/lib/csv';
 import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -23,20 +21,14 @@ export function ProfitLossPage() {
     queryFn: () => api.get<ProfitLossDto>(`/reports/profit-loss${toQueryString({ ...range })}`),
   });
 
-  const exportCsv = (d: ProfitLossDto) =>
-    downloadCsv(
-      `profit-loss_${d.from}_${d.to}.csv`,
-      toCsv(
-        ['Section', 'Code', 'Account', 'Amount'],
-        [
-          ...d.income.map((l) => ['Income', l.code, l.name, l.amount]),
-          ['Income', '', 'Total income', d.totalIncome],
-          ...d.expenses.map((l) => ['Expenses', l.code, l.name, l.amount]),
-          ['Expenses', '', 'Total expenses', d.totalExpenses],
-          ['', '', 'Net profit / (loss)', d.netProfit],
-        ],
-      ),
-    );
+  const exportRows = (d: ProfitLossDto): (string | null)[][] => [
+    ...d.income.map((l) => ['Income', l.code, l.name, l.amount]),
+    ['Income', '', 'Total income', d.totalIncome],
+    ...d.expenses.map((l) => ['Expenses', l.code, l.name, l.amount]),
+    ['Expenses', '', 'Total expenses', d.totalExpenses],
+    ['', '', 'Net profit / (loss)', d.netProfit],
+    ...d.revenueByVertical.map((v) => ['Revenue by business line', '', v.name, v.amount]),
+  ];
 
   return (
     <>
@@ -45,9 +37,18 @@ export function ProfitLossPage() {
         description="Accrual basis: revenue when invoiced, expenses when billed. Not a cash view."
         actions={
           q.data && (
-            <Button variant="secondary" onClick={() => exportCsv(q.data)}>
-              <Download aria-hidden /> Export CSV
-            </Button>
+            <ExportButtons
+              fileBase={`profit-loss_${q.data.from}_${q.data.to}`}
+              title="Profit and loss"
+              filters={`${q.data.from} to ${q.data.to} (accrual basis)`}
+              columns={[
+                { header: 'Section' },
+                { header: 'Code' },
+                { header: 'Account' },
+                { header: 'Amount', kind: 'money' },
+              ]}
+              rows={exportRows(q.data)}
+            />
           )
         }
       />
