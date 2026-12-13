@@ -1,4 +1,4 @@
-import { PERMISSIONS, type JobStatusDto } from '@businessos/shared';
+import { PERMISSIONS, type IntegrityCheckDto, type JobStatusDto } from '@businessos/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Clock, Loader2, Play } from 'lucide-react';
 import { toast } from 'sonner';
@@ -17,7 +17,8 @@ function RunButton({ job }: { job: JobStatusDto }) {
   const run = useMutation({
     mutationFn: () => api.post(`/system/jobs/${job.name}/run`),
     onSuccess: () => {
-      void qc.invalidateQueries();
+      void qc.invalidateQueries({ queryKey: ['system'] });
+      void qc.invalidateQueries({ queryKey: ['notifications'] });
       toast.success(`${job.label} finished`);
     },
     onError: (e) => {
@@ -30,6 +31,55 @@ function RunButton({ job }: { job: JobStatusDto }) {
       {run.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Play aria-hidden />} Run
       now
     </Button>
+  );
+}
+
+function IntegrityCard() {
+  const q = useQuery({
+    queryKey: ['system', 'integrity'],
+    queryFn: () => api.get<IntegrityCheckDto[]>('/system/integrity'),
+  });
+  const failed = q.data?.filter((c) => !c.ok).length ?? 0;
+  return (
+    <Card className="mt-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+        <div>
+          <h2 className="text-sm font-semibold">Financial integrity</h2>
+          <p className="text-muted-foreground text-xs">
+            Checks over the whole ledger. They also run daily and raise a critical alert on failure.
+          </p>
+        </div>
+        {q.data &&
+          (failed === 0 ? (
+            <Badge tone="success">All {q.data.length} checks pass</Badge>
+          ) : (
+            <Badge tone="danger">{failed} failing</Badge>
+          ))}
+      </div>
+      {q.isPending ? (
+        <div className="p-4">
+          <Skeleton className="h-32" />
+        </div>
+      ) : q.isError ? (
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      ) : (
+        <ul className="divide-y">
+          {q.data.map((c) => (
+            <li key={c.key} className="flex items-start gap-3 px-4 py-2.5">
+              {c.ok ? (
+                <CheckCircle2 className="text-success mt-0.5 size-4 shrink-0" aria-label="Passes" />
+              ) : (
+                <AlertTriangle className="text-danger mt-0.5 size-4 shrink-0" aria-label="Fails" />
+              )}
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{c.label}</p>
+                <p className="text-muted-foreground text-xs break-words">{c.detail}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 
@@ -98,6 +148,7 @@ export function JobsPage() {
           </ul>
         )}
       </Card>
+      <IntegrityCard />
     </>
   );
 }

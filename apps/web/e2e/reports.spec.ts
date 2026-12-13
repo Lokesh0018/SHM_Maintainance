@@ -41,6 +41,8 @@ test.describe('reports, jobs and statement import', () => {
     await row.getByRole('button', { name: 'Run now' }).click();
     await expect(page.getByText('Operations reminders finished')).toBeVisible();
     await expect(row.getByText('OK')).toBeVisible();
+    // Financial invariants over everything the browser suite has posted.
+    await expect(page.getByText(/All \d+ checks pass/)).toBeVisible();
     await page.goto('/settings/email');
     await expect(page.getByText('SMTP not set')).toBeVisible();
   });
