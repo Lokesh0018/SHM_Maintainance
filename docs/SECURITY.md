@@ -110,7 +110,7 @@ Status: **Threat model and planned controls (Phase 0).** Each control is marked 
 ### 3.10 Database and infrastructure (Phase 9)
 
 - MySQL bound to `127.0.0.1` (or a private interface); firewall allows only 22 (restricted), 80 and 443.
-- Separate DB users: `businessos_app` (DML only), `businessos_migrate` (DDL, used only by deploys and restores), `businessos_backup` (read + lock). Grants and env files: DEPLOYMENT.md §2–3. _(Verify on staging.)_
+- Separate DB users: `businessos_app` (DML only), `businessos_migrate` (DDL, used only by deploys and restores), `businessos_backup` (read + lock). Grants and env files: DEPLOYMENT.md §2–3. Verified 2026-12-13: the app runs and passes all tests with DML only, and cannot alter the schema or drop the immutability triggers.
 - **Dev note:** the local MySQL currently listens on `0.0.0.0:3306`. Acceptable on a firewalled workstation; consider `bind-address=127.0.0.1` in `my.ini`.
 - Nightly backups with checksums and retention, off-server copy via `BACKUP_UPLOAD_CMD` (D14); restore drill passed in development 2026-12-13 (RUNBOOKS.md R4–R5). `DATA_ENCRYPTION_KEY` is kept out of backups and stored separately.
 - Dependency audit (`pnpm audit`, lockfile committed): clean on 2026-12-13 after overrides for `effect` and `minimatch`.

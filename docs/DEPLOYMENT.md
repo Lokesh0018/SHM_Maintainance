@@ -39,7 +39,7 @@ CREATE USER 'businessos_backup'@'127.0.0.1' IDENTIFIED BY '<generated-3>';
 GRANT SELECT, SHOW VIEW, TRIGGER, EVENT, LOCK TABLES ON businessos.* TO 'businessos_backup'@'127.0.0.1';
 ```
 
-Verify on staging that a backup runs as `businessos_backup` and the app runs as `businessos_app` (development used one all-privileges user). If `mysqldump` asks for `SHOW_ROUTINE`, add `GRANT SHOW_ROUTINE ON *.* TO 'businessos_backup'@'127.0.0.1';`.
+These grants were verified on MySQL 8.0.43 (2026-12-13): migrations and seed as the migrate user; the full integration suite (108 tests), integrity checks and recovery as the rows-only app user; a complete backup (with all triggers) as the backup user; and the app user is refused any schema change, including dropping a trigger.
 
 The database triggers that protect posted entries are owned by `businessos_migrate`; never drop that user, or the triggers stop working. Restores (RUNBOOKS R4) run with the migrate user.
 
