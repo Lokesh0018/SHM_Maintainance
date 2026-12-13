@@ -1,6 +1,6 @@
 # BusinessOS — Implementation Status
 
-Last updated: 2026-12-13 (Phase 7)
+Last updated: 2026-12-13 (Phase 8)
 
 | Phase | Name                                       | Status          | Gate                                                 |
 | ----- | ------------------------------------------ | --------------- | ---------------------------------------------------- |
@@ -10,18 +10,87 @@ Last updated: 2026-12-13 (Phase 7)
 | 3     | Income, expenses, core finance UI          | ☑ Complete      | Gate passed 2026-12-12 · D6, D7 before real invoices |
 | 4     | Website and infrastructure                 | ☑ Complete      | Gate passed 2026-12-12                               |
 | 5     | AMC and Razorpay                           | ◐ Code complete | Real test-mode run waits for keys (D12)              |
-| 6     | Projects, marketing, training              | ◐ Code complete | Full E2E rerun pending (low memory)                  |
-| 7     | Sales, purchases, employees, subscriptions | ◐ Code complete | Full E2E rerun pending (low memory)                  |
-| 8     | Reports, exports, automation               | ☐ Not started   |                                                      |
+| 6     | Projects, marketing, training              | ☑ Complete      | Full E2E passed 2026-12-13                           |
+| 7     | Sales, purchases, employees, subscriptions | ☑ Complete      | Full E2E passed 2026-12-13                           |
+| 8     | Reports, exports, automation               | ☑ Complete      | Gate passed 2026-12-13                               |
 | 9     | Production hardening and release           | ☐ Not started   | D13–D15                                              |
 
 Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLAN.md#4-decisions-that-need-the-owner-or-accountant).
 
 ---
 
+## Phase 8: Reports, exports and operational automation
+
+**Status:** ☑ complete. Verified against MySQL 8.0.43 on 2026-12-13.
+
+### Delivered
+
+- **Balance sheet** as of any date, with a check that assets equal liabilities plus equity:
+  - assets, liabilities and equity accounts;
+  - **current-year earnings** from 1 April of that date's financial year;
+  - **earlier years not yet closed**.
+- **Cash-flow statement** (direct method). Each cash or bank movement is classified by its counter-account's cash-flow category (operating, investing or financing). Transfers between own accounts drop out. Opening cash plus net change is checked against closing cash.
+- **Recurring revenue:**
+  - AMC contracted MRR/ARR (a commitment), split by manual or autopay billing, next to AMC invoiced and collected in the period;
+  - marketing fee MRR and collections;
+  - Razorpay captured payments, failed charges, halted mandates and mandates by status.
+- **Renewal forecast** (3/6/12/24 months): domains, hosting, SSL, servers, every software renewal falling in the horizon, and AMC contract ends, with reference costs by month.
+- **Salary summary** by month: expense, TDS, advance recovery, net, paid and outstanding, reconciled to the salary-accrual postings.
+- **Existing reports** covering the remaining spec items: P&L (with revenue by business line and expenses by account), cash receipts and payments, trial balance, general ledger, receivables and payables ageing, project profitability (Projects list), and software cost (Software register).
+- **Exports:**
+  - **CSV, Excel (.xlsx) and PDF/print** on the balance sheet, cash flow, recurring revenue, renewal forecast, salary summary and P&L, built from the same rows the page shows.
+  - The Excel file carries the title and filters.
+  - Print hides the app chrome.
+- **Email notifications:**
+  - SMTP with TLS required; recipients, minimum severity and on/off in Settings → Email.
+  - New alerts go out as a digest by the worker.
+  - **Each alert is emailed at most once:** rows are claimed under `SKIP LOCKED` and marked SENDING before sending; a failed send is marked FAILED and never resent automatically (manual "retry failed").
+  - Turning email on never sends the backlog; a test-email button is included.
+- **Background jobs page:** every job with its last run, last success and failures in 7 days, plus "Run now". The worker and the page share one job registry; all jobs are idempotent.
+- **Bank statement import:**
+  - The CSV is parsed in the browser: quoted fields, Indian date formats (DD/MM/YYYY, 13 Dec 2026…), grouped amounts, Dr/Cr and brackets, separate withdrawal/deposit columns.
+  - Columns are mapped automatically and can be adjusted, with a preview.
+  - **Re-imports never duplicate:** a content hash per row and occurrence, unique per account. Genuinely identical transactions in one file are kept.
+  - **Match suggestions** (same amount within ±3 days) and **auto-match of unambiguous pairs only**.
+
+### Acceptance criteria
+
+| Criterion                                           | Evidence                                                                                                                                                                                                                                                               |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reports reconcile to the posted ledger              | Integration: balance sheet balanced and its current-year earnings equal P&L net from FY start; cash flow net change equals the cash report's movement; salary summary equals the accrual postings; renewal buckets sum to the total; UI shows the reconciliation badge |
+| Date filters and FY boundaries are correct          | Integration: on 1 April, current-year earnings restart (equal to that day's P&L) and last year's earnings move to "earlier years" with the total unchanged; reports use Asia/Kolkata business dates                                                                    |
+| Exports match displayed filtered data               | Exports are built from the rendered rows and named with the filter (E2E checks the file names); the Excel file states the filters                                                                                                                                      |
+| Background jobs are observable and safe to rerun    | Integration: running the reminder job twice adds nothing; job status shows the last run; unknown job 404; E2E "Run now"                                                                                                                                                |
+| No duplicate notifications or postings from retries | Integration: the email job twice sends one email; a failed send is not resent until retried by hand; statement re-import adds 0; auto-match only links one-to-one pairs                                                                                                |
+
+### Commands executed and results
+
+| Command                                    | Result                                                                       |
+| ------------------------------------------ | ---------------------------------------------------------------------------- |
+| `prisma migrate deploy` (dev and test)     | ✅ 1 migration; no drift                                                     |
+| `pnpm -r test`                             | ✅ shared 33, api 273, web 17                                                |
+| `pnpm test:integration`                    | ✅ 101 passed (8 new)                                                        |
+| `pnpm test:e2e`                            | ✅ full suite: 21 passed, 13 skipped by design (mobile runs navigation only) |
+| `pnpm lint`, typecheck, `prettier --check` | ✅ clean                                                                     |
+
+### Issues found and fixed
+
+- The full browser run hit the API's 300-requests-per-minute limit after a statement import, because the page refreshed every cached query. The import now refreshes only banking data, and the per-address limit is 600/min; the login and webhook limits are unchanged.
+- A payroll E2E selector matched two "accrued" labels (test fix).
+
+### Known limitations
+
+- Email needs SMTP settings in the API environment (D15: provider and sender domain are still open). Until then alerts stay in the notification centre.
+- PDF is the browser's "Save as PDF" from a print layout, not a server-generated file.
+- Opening balances entered at go-live appear under financing activities in the cash-flow statement (seeded category of Opening Balance Equity) **[ACCOUNTANT]**.
+- No year-end closing entry yet: earlier years' earnings appear as "not yet closed" in equity until the closing procedure is approved **[ACCOUNTANT]**.
+- Statement import is CSV only (no PDF or bank API feeds).
+
+---
+
 ## Phase 7: Sales pipeline, purchases, employees and software subscriptions
 
-**Status:** ◐ code complete; database suite green (93/93). Waiting on a full browser-suite rerun (stopped twice by low system memory; the new Phase 7 workflows passed individually).
+**Status:** ☑ complete. The full browser suite passed on 2026-12-13 (21 passed, 13 skipped by design), after two earlier runs were stopped by low system memory.
 
 ### Delivered
 
@@ -90,7 +159,7 @@ Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLA
 
 ## Phase 6: Industrial projects, digital marketing and training
 
-**Status:** ◐ code complete; database suite green. Waiting on a full browser-suite rerun (stopped by low system memory).
+**Status:** ☑ complete. The full browser suite passed on 2026-12-13 (21 passed, 13 skipped by design), after an earlier run was stopped by low system memory.
 
 ### Delivered
 

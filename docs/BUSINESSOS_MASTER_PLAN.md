@@ -6,7 +6,7 @@
 | Company                 | SHM Technologies                                                                                                                    |
 | Normative specification | [`/BusinessOS_Master_Development_Prompt_and_Phase_Plan.md`](../BusinessOS_Master_Development_Prompt_and_Phase_Plan.md) (the "Spec") |
 | Plan version            | 0.1 (Phase 0), 2026-12-11                                                                                                           |
-| Current phase           | **Phases 6–7 code complete (full E2E rerun pending); Phase 5 Razorpay test-mode run waits for keys; Phase 8 next**                  |
+| Current phase           | **Phases 0–4 and 6–8 complete; Phase 5 waits for the Razorpay test-mode run (keys); Phase 9 (hardening and release) next**          |
 
 This document turns the Spec into an executable plan. Where this plan and the Spec disagree, the Spec wins unless a deviation is recorded in [§6 Documented deviations](#6-documented-deviations-from-the-spec).
 
@@ -179,19 +179,19 @@ Tasks: plan catalogue · contracts · local subscription state machine · Razorp
 
 **Acceptance:** test-mode subscription created · signatures verified · duplicate events cause no duplicate receipts/entries · failed events create no receipts · active ≠ collected · reconciliation differences visible. **Live keys only after owner sign-off.**
 
-### Phase 6: Industrial projects, marketing and training ◐ (full E2E rerun pending)
+### Phase 6: Industrial projects, marketing and training ☑
 
 Tasks: projects (configurable types), milestones, team, cost allocation linked to source bills/expenses, milestone invoicing, profitability · marketing contracts, campaigns, client ad-fund liability ledger · training institutions/courses/batches/students/enrollments, installments, batch costs and profitability.
 
 **Acceptance:** contract / invoiced / collected / recognized are separate figures · project costs trace to source documents · service fee ≠ client ad budget · installment balances correct · no double posting.
 
-### Phase 7: Sales, purchases, employees and subscriptions ◐ (full E2E rerun pending)
+### Phase 7: Sales, purchases, employees and subscriptions ☑
 
 Tasks: leads and follow-ups · quotations with revisions and items · sales orders/contracts → invoice · purchase orders → vendor bills (3-way linkage, no auto-expense) · employees, salary structures, monthly salary accrual, advances, salary payments · software subscription register with monthly/annual normalization and renewal reminders · posting rules for each.
 
 **Acceptance:** pipeline not reported as revenue · POs not expenses · bills and payments reconcile · salary accrual ≠ payment · recurring software costs visible.
 
-### Phase 8: Reports, exports and automation ☐
+### Phase 8: Reports, exports and automation ☑
 
 Tasks: P&L, balance sheet, cash flow (direct method from cash-account lines), trial balance, GL, ageing, revenue by vertical, expense by category, project profitability, recurring revenue (contracted MRR vs invoiced vs collected), renewal forecast · CSV/XLSX/PDF exports matching filters · email notifications · job monitoring UI · bank statement CSV import and matching.
 
@@ -232,6 +232,8 @@ Tasks: security review, `pnpm audit`, auth/session/authorization test suites, up
 | X21 | Software subscription spend is recorded through vendor bills linked to the subscription (`vendor_bills.software_subscription_id`), not a `software_subscription_payments` table.                                                                                          | One expense path (bill → payment) for everything; no parallel postings.                                                                                            |
 | X22 | Quotation revisions are separate rows (`quotation_revisions` and their lines); `quotation_items` are per revision. Sales orders invoice through draft invoices (`invoices.source_type = SALES_ORDER`).                                                                    | Every revision stays visible; revenue only ever comes from issued invoices.                                                                                        |
 | X23 | Expense categories are the chart of accounts' expense accounts (configurable there) rather than a separate `expense_categories` table.                                                                                                                                    | Categories and posting accounts can never disagree.                                                                                                                |
+| X24 | PDF exports use the browser's print-to-PDF from a print layout instead of server-side PDF generation; Excel exports are generated in the browser from the displayed rows.                                                                                                 | Exports are guaranteed to equal what is on screen; no extra server rendering stack.                                                                                |
+| X25 | Email notifications are a worker digest with at-most-once delivery (no automatic resend after a failure).                                                                                                                                                                 | Duplicate alerts are worse than a visible failure the owner can retry.                                                                                             |
 
 ---
 

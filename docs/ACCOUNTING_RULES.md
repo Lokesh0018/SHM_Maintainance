@@ -286,3 +286,10 @@ Policy settings are versioned with an effective date, so a policy change doesn't
 | AR/AP ageing               | Outstanding documents bucketed by days past due date (current, 1–30, 31–60, 61–90, 90+) as of a date                                                               |
 
 All reports must reconcile: P&L net = change in equity from operations, and the cash report's closing balance = Σ cash-account balances in the trial balance.
+
+**Implementation notes (Phase 8):**
+
+- Balance sheet: equity shows equity accounts plus current-year earnings (income − expenses from 1 April of the as-of date's FY) and earlier years' earnings not yet closed. Assets = liabilities + equity is checked on every request.
+- Cash flow (direct): for each posted entry with a cash-account line, the entry's non-cash lines (credit − debit) are summed by `cash_flow_category`; this equals the entry's cash movement exactly, so Σ sections = closing − opening cash. Transfers between cash accounts have no non-cash lines. Razorpay Clearing is OPERATING, so settlements appear when money reaches the bank. Opening Balance Equity is FINANCING by seed **[ACCOUNTANT: confirm]**.
+- Recurring revenue: contracted MRR = Σ agreed price before GST ÷ months in interval (active contracts); it is a commitment and never added to revenue. Collected = receipt allocations dated in the period to that module's invoices.
+- Salary summary reconciles Σ accrued expense to Dr Salary Expense on `SALARY_RECORD`/`SALARY_ACCRUED` entries for those records.

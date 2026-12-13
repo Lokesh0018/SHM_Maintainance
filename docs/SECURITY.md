@@ -97,6 +97,10 @@ Status: **Threat model and planned controls (Phase 0).** Each control is marked 
   - `GET /razorpay/events` never returns payloads.
 - **Credentials:** live keys are refused at startup unless `RAZORPAY_MODE=live` and `RAZORPAY_LIVE_APPROVED=true`, and the key ID prefix must match the mode. The UI shows only a masked key ID.
 
+### 3.8a Email (Phase 8)
+
+- SMTP credentials live only in the API environment; STARTTLS is required unless implicit TLS (465) is configured. Email bodies escape all notification text. Test sends use the auth rate limit. Recipients are limited to 10 configured addresses; nothing is sent to clients.
+
 ### 3.9 Logging and audit (Phase 1 / Phase 2)
 
 - Pino JSON logs with request ID; redact `authorization`, `cookie`, `set-cookie`, `password*`, `*secret*`, `*token*`, `totp*`, and bank-account numbers.

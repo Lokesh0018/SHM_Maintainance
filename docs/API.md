@@ -193,3 +193,20 @@ Ledger error codes: `JOURNAL_UNBALANCED` (422, details include `difference`), `P
 | POST                     | `/hr/salary-payments/:id/void`                            | `hr:payroll:post`                                 | Void a payment                            |
 | GET/POST · PUT `:id`     | `/software-subscriptions`                                 | `software:read` / `software:write`                | Register with normalised costs            |
 | POST                     | `/software-subscriptions/:id/renew`                       | `software:write` (+ `purchases:write` for a bill) | Renewal and optional draft bill           |
+
+## Endpoints (Phase 8)
+
+| Method  | Path                                                    | Permission                         | Purpose                                                  |
+| ------- | ------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------- |
+| GET     | `/reports/balance-sheet?asOf`                           | `reports:read`                     | Balance sheet (balanced flag)                            |
+| GET     | `/reports/cash-flow?from&to`                            | `reports:read`                     | Direct-method cash flow (reconciled flag)                |
+| GET     | `/reports/recurring-revenue?from&to`                    | `reports:read`                     | Contracted MRR vs invoiced vs collected; autopay results |
+| GET     | `/reports/renewal-forecast?months`                      | `reports:read`                     | Upcoming renewals and contract ends                      |
+| GET     | `/reports/salary-summary?from&to` (YYYY-MM)             | `reports:read` + `hr:read`         | Monthly salary totals reconciled to postings             |
+| GET     | `/system/jobs/status`                                   | `system:status:read`               | Jobs with last run and failures                          |
+| POST    | `/system/jobs/:name/run`                                | `settings:write`                   | Run a job now (idempotent)                               |
+| GET/PUT | `/settings/email`                                       | `settings:read` / `settings:write` | Email notification settings and counts                   |
+| POST    | `/settings/email/test` · `/settings/email/retry-failed` | `settings:write`                   | Test email; queue failed emails again                    |
+| POST    | `/bank-accounts/:id/statement/import`                   | `banking:write`                    | Import parsed statement rows (deduplicated)              |
+| GET     | `/bank-accounts/:id/match-suggestions`                  | `banking:read`                     | Candidate ledger lines per statement line                |
+| POST    | `/bank-accounts/:id/auto-match`                         | `banking:write`                    | Match one-to-one pairs only                              |

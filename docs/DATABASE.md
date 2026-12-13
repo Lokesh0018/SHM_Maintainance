@@ -143,6 +143,11 @@ Reminder windows are stored in `system_settings` under `infrastructure.reminderD
 
 `vendor_bills` gains `purchase_order_id` and `software_subscription_id`; `project_team` gains `employee_id`.
 
+## Changes (Phase 8)
+
+- `bank_statement_lines.import_hash` with unique (`bank_account_id`, `import_hash`): CSV re-imports never duplicate.
+- `notifications.email_status` (NULL, SKIPPED, SENDING, SENT, FAILED), `emailed_at`, `email_error`; existing rows were marked SKIPPED.
+
 ## Migrations
 
 | Migration                                         | Contents                                                                                                                                                                                                   |
@@ -160,6 +165,7 @@ Reminder windows are stored in `system_settings` under `infrastructure.reminderD
 | `20261213090100_operations_integrity_rules`       | Phase 6 CHECK constraints; append-only revenue adjustments; immutable client fund transactions                                                                                                             |
 | `20261213120000_sales_purchasing_people_software` | Leads, quotations and revisions, sales orders, purchase orders, employees, salary structures and records, salary payments, advances, software subscriptions; bill links                                    |
 | `20261213120100_sales_people_integrity_rules`     | Phase 7 CHECK constraints; immutable accrued salaries, salary payments and advances                                                                                                                        |
+| `20261213150000_reports_email_statement_import`   | Statement import hash; notification email delivery state                                                                                                                                                   |
 
 ### Commands
 

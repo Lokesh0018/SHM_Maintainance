@@ -4,6 +4,14 @@ All notable changes to BusinessOS are recorded here. Format based on [Keep a Cha
 
 ## [Unreleased]
 
+### Added (Phase 8, 2026-12-13)
+
+- Balance sheet, direct-method cash-flow statement, recurring revenue, renewal forecast and salary summary, each with a ledger reconciliation check.
+- CSV, Excel and PDF/print exports built from the displayed rows.
+- Email notifications (SMTP, digest, at-most-once delivery) with settings, test email and retry of failures.
+- Background jobs page with last run, failures and "Run now"; one job registry for worker and UI.
+- Bank statement CSV import with duplicate protection, match suggestions and one-to-one auto-match.
+
 ### Added (Phase 7, 2026-12-13)
 
 - Sales pipeline: leads, follow-ups, quotations with revisions, acceptance, sales orders and draft invoices from orders; pipeline forecast (never revenue).
