@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# BusinessOS restore: verifies checksums, then loads a backup into TARGET_DB (which must be empty or
+# disposable) and, optionally, attachments into a directory.
+#
+# Usage: restore.sh <backup-folder> <target-db> [attachments-target-dir]
+# Refuses to restore over the database named in PROTECTED_DB (production) unless ALLOW_PROTECTED=yes.
+# Environment: API_ENV_FILE (credentials via DATABASE_URL), MYSQL (mysql binary), PROTECTED_DB.
+set -euo pipefail
+umask 077
+[ $# -ge 2 ] || { echo "Usage: $0 <backup-folder> <target-db> [attachments-dir]" >&2; exit 2; }
+SRC=$1; TARGET=$2; ATT_TARGET=${3:-}
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+API_ENV_FILE=${API_ENV_FILE:-$ROOT/apps/api/.env}
+MYSQL=${MYSQL:-mysql}
+if [ -n "${PROTECTED_DB:-}" ] && [ "$TARGET" = "$PROTECTED_DB" ] && [ "${ALLOW_PROTECTED:-}" != "yes" ]; then
+  echo "Refusing to restore over $TARGET (PROTECTED_DB). Set ALLOW_PROTECTED=yes after stopping the app." >&2
+  exit 3
+fi
+[[ "$TARGET" =~ ^[A-Za-z0-9_]+$ ]] || { echo "Invalid database name" >&2; exit 2; }
+
+( cd "$SRC" && sha256sum -c SHA256SUMS )
+
+mapfile -t DB < <(node --env-file="$API_ENV_FILE" -e '
+  const u = new URL(process.env.DATABASE_URL);
+  process.stdout.write([u.hostname, u.port || "3306", decodeURIComponent(u.username), decodeURIComponent(u.password)].join("\n"));')
+CNF=$(mktemp); trap 'rm -f "$CNF"' EXIT
+chmod 600 "$CNF"
+printf '[client]\nuser=%s\npassword=%s\nhost=%s\nport=%s\n' "${DB[2]}" "${DB[3]}" "${DB[0]}" "${DB[1]}" > "$CNF"
+
+echo "Recreating $TARGET ..."
+"$MYSQL" --defaults-extra-file="$CNF" -e "DROP DATABASE IF EXISTS \`$TARGET\`; CREATE DATABASE \`$TARGET\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
+echo "Loading data ..."
+gunzip -c "$SRC/database.sql.gz" | "$MYSQL" --defaults-extra-file="$CNF" --default-character-set=utf8mb4 "$TARGET"
+
+if [ -n "$ATT_TARGET" ] && [ -f "$SRC/attachments.tar.gz" ]; then
+  mkdir -p "$ATT_TARGET"
+  tar --force-local -xzf "$SRC/attachments.tar.gz" -C "$ATT_TARGET"
+  echo "Attachments restored to $ATT_TARGET"
+fi
+echo "Restored into $TARGET. Next: run 'pnpm --filter @businessos/api integrity' against it."
