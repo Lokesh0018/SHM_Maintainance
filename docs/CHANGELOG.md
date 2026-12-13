@@ -4,6 +4,18 @@ All notable changes to BusinessOS are recorded here. Format based on [Keep a Cha
 
 ## [Unreleased]
 
+### Added (Phase 9, 2026-12-13)
+
+- Financial integrity checks (13 invariants) as a daily job, an API endpoint, a card on the Background jobs page and a server command.
+- Authorization tests generated from the route registry (401 anonymous, 403 without permission on every route) and upload attack tests.
+- Backup and restore scripts with checksums, retention, overwrite protection and a passed restore drill.
+- Server-side account recovery command for the single administrator.
+- Deployment guide (Nginx, TLS, systemd, least-privilege MySQL users, monitoring) and runbooks.
+
+### Security (Phase 9)
+
+- Pinned patched versions of transitive dependencies `effect` (≥3.22.1) and `minimatch` (≥11.0.8); `pnpm audit` is clean.
+
 ### Added (Phase 8, 2026-12-13)
 
 - Balance sheet, direct-method cash-flow statement, recurring revenue, renewal forecast and salary summary, each with a ledger reconciliation check.

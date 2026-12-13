@@ -203,6 +203,7 @@ Ledger error codes: `JOURNAL_UNBALANCED` (422, details include `difference`), `P
 | GET     | `/reports/recurring-revenue?from&to`                    | `reports:read`                     | Contracted MRR vs invoiced vs collected; autopay results |
 | GET     | `/reports/renewal-forecast?months`                      | `reports:read`                     | Upcoming renewals and contract ends                      |
 | GET     | `/reports/salary-summary?from&to` (YYYY-MM)             | `reports:read` + `hr:read`         | Monthly salary totals reconciled to postings             |
+| GET     | `/system/integrity`                                     | `system:status:read`               | Financial invariants (read-only)                         |
 | GET     | `/system/jobs/status`                                   | `system:status:read`               | Jobs with last run and failures                          |
 | POST    | `/system/jobs/:name/run`                                | `settings:write`                   | Run a job now (idempotent)                               |
 | GET/PUT | `/settings/email`                                       | `settings:read` / `settings:write` | Email notification settings and counts                   |

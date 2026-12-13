@@ -13,9 +13,67 @@ Last updated: 2026-12-13 (Phase 8)
 | 6     | Projects, marketing, training              | ☑ Complete      | Full E2E passed 2026-12-13                           |
 | 7     | Sales, purchases, employees, subscriptions | ☑ Complete      | Full E2E passed 2026-12-13                           |
 | 8     | Reports, exports, automation               | ☑ Complete      | Gate passed 2026-12-13                               |
-| 9     | Production hardening and release           | ☐ Not started   | D13–D15                                              |
+| 9     | Production hardening and release           | ◐ In progress   | Hardening done · deploy waits for D13–D15            |
 
 Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLAN.md#4-decisions-that-need-the-owner-or-accountant).
+
+---
+
+## Phase 9: Production hardening and release
+
+**Status:** ◐ in progress. Everything that can be done without the production server is done and verified (2026-12-13). Deployment, staging checks and live Razorpay wait for D13 (server, domain), D14 (off-site backup target) and D15 (email provider), plus the Phase 5 test-mode run.
+
+### Delivered
+
+- **Dependency audit:** `pnpm audit` reported 1 high (`effect` ≤3.22.0, via Prisma's config loader) and 2 moderate (`minimatch` <11.0.8, via the Excel export's archiver). Fixed with pinned overrides in `pnpm-workspace.yaml`; `pnpm audit` now reports no known vulnerabilities.
+- **Secret scan** of the working tree and full git history: no real secrets (only test-only passphrases in tests).
+- **Authorization suite generated from the route registry** (`authorization.test.ts`): every non-public route returns 401 to an anonymous caller, and every permission-protected route returns 403 to a signed-in user with no permissions. New routes are covered automatically.
+- **Upload attack tests:** SVG with script disguised as PNG, HTML disguised as PDF, and binary disguised as text are all rejected by content sniffing.
+- **Financial integrity checks** (`system/integrity.service.ts`), 13 invariants over the whole database:
+  - every posted entry balances, and the trial balance debits equal credits;
+  - the balance sheet balances;
+  - invoice and bill paid amounts equal their payment allocations, and no payment is over-allocated;
+  - receivables and payables sub-ledgers equal their control accounts;
+  - Razorpay Clearing, Client Funds Held, Salary Payable and Employee Advances equal their sub-ledgers;
+  - journal numbers are gap-free per financial year.
+
+  They run as a daily worker job (one critical alert per failing check per day), at `GET /system/integrity`, on the Background jobs page, and as a server command (`pnpm --filter @businessos/api integrity`). A test runs them over everything the other integration tests posted.
+
+- **Query review:** `EXPLAIN` on the hot paths (P&L and balance aggregation, account balance as of a date, webhook queue claim, unread notifications, overdue invoices, email claim) — every one uses an index; no full scans.
+- **Backup and restore scripts** (`scripts/backup/`): consistent `mysqldump --single-transaction` with triggers, attachments archive, SHA-256 checksums, manifest, retention, optional off-site upload command. Credentials go through a temporary 0600 options file, never command-line arguments or logs. The restore script verifies checksums first and refuses to overwrite the protected (production) database unless explicitly allowed.
+- **Server account recovery** (`pnpm recover-account`): for the single-admin setup, resets the password and/or two-factor from a shell on the server, ends all sessions, forces a password change, and writes an audit record. Not reachable over the web.
+- **Deployment guide** ([DEPLOYMENT.md](DEPLOYMENT.md)) and templates in `deploy/`: Nginx with TLS, HSTS and rate limiting; hardened systemd units for the API and worker; nightly backup timer; least-privilege MySQL users (app: rows only; migrate; read-only backup); release layout with symlink rollback; post-deploy checks; monitoring and alerting.
+- **Runbooks** ([RUNBOOKS.md](RUNBOOKS.md)): site down, webhook failures, integrity failure, restore, quarterly restore drill, release/rollback, compromise or secret leak, admin lockout, email, failing jobs.
+
+### Commands executed and results (2026-12-13)
+
+| Command / check                                                               | Result                                                                                                                                                                                                                                                                                      |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm audit`                                                                  | ✅ No known vulnerabilities (after overrides)                                                                                                                                                                                                                                               |
+| Lint, typecheck, Prettier                                                     | ✅ clean                                                                                                                                                                                                                                                                                    |
+| Unit tests (`pnpm --filter @businessos/api test`, web)                        | ✅ 274 API + 17 web                                                                                                                                                                                                                                                                         |
+| Integration suite (MySQL)                                                     | ✅ 108 passed (7 new: authorization ×4, uploads, account recovery, integrity)                                                                                                                                                                                                               |
+| Browser tests (reports spec incl. integrity card)                             | ✅ passed                                                                                                                                                                                                                                                                                   |
+| Production build: `pnpm build`, then `node dist/server.js`                    | ✅ starts; `/api/v1/health` OK                                                                                                                                                                                                                                                              |
+| **Clean-database migration:** empty database → `prisma migrate deploy` → seed | ✅ 14 migrations, 81 tables, 36 triggers, 85 check constraints; `migrate diff` against the schema: no difference; 13/13 integrity checks OK                                                                                                                                                 |
+| **Restore drill** (test database: 984 journal entries, 2,282 lines)           | ✅ backup → checksum verify → restore into another database: 81/81 tables and 7,488/7,488 rows identical, identical checksum over all journal lines, 36 triggers, migrations up to date, 13/13 integrity checks OK; attachments 7/7 files; overwrite protection refused the source database |
+
+### Issues found and fixed
+
+- GNU tar on Windows read `C:` in the backup path as a remote host; the scripts now pass `--force-local` (harmless on Linux).
+- The deployment guide needs `log_bin_trust_function_creators = 1` on MySQL with binary logging, or migrations that create triggers fail without SUPER (error 1419); the local server already had it.
+- "Run now" on the jobs page refreshed every cached query (the same rate-limit risk fixed in Phase 8); it now refreshes only job, integrity and notification data.
+- The first draft of the runbooks described user-management screens and an admin password reset that don't exist (one admin by design, A12). Replaced with the server recovery command, which is now built and tested.
+
+### Remaining to close the Phase 9 gate
+
+- [ ] D13: production server and domain → deploy per DEPLOYMENT.md; verify headers (HSTS, CSP), TLS, health checks, logs on the real host.
+- [ ] Verify the least-privilege MySQL users on staging (development uses one all-privileges user).
+- [ ] D14: off-site backup target and retention → set `BACKUP_UPLOAD_CMD`; first restore drill on the server.
+- [ ] D15: email provider → test email and digest from the server.
+- [ ] Phase 5 Razorpay test-mode run with real test keys and the public webhook URL.
+- [ ] Owner sign-off before live payments (`RAZORPAY_LIVE_APPROVED=true`).
+- [ ] Final acceptance report.
 
 ---
 

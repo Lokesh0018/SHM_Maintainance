@@ -2,7 +2,7 @@
 
 Internal operations, maintenance, revenue, expense and financial-control platform for **SHM Technologies**.
 
-> **Status: Phases 0–4 and 6–8 complete. Phase 5 (AMC and Razorpay) is code complete and waits for a real Razorpay test-mode run (needs test keys). Next: Phase 9 (production hardening and release).**
+> **Status: Phases 0–4 and 6–8 complete. Phase 5 (AMC and Razorpay) is code complete and waits for a real Razorpay test-mode run (needs test keys). Phase 9 (production hardening) is in progress: hardening, tests, backups and runbooks are done; deployment waits for the server and domain (D13–D15).**
 > BusinessOS is not statutory accounting or GST software; see [docs/ACCOUNTING_RULES.md](docs/ACCOUNTING_RULES.md).
 
 ## What it does
@@ -20,17 +20,19 @@ React 19 + TypeScript + Vite + Tailwind + shadcn/ui · Node.js 24 + Express 5 + 
 
 ## Documentation
 
-| Document                                                                                                         | Purpose                                      |
-| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| [BusinessOS_Master_Development_Prompt_and_Phase_Plan.md](BusinessOS_Master_Development_Prompt_and_Phase_Plan.md) | Normative product specification              |
-| [docs/BUSINESSOS_MASTER_PLAN.md](docs/BUSINESSOS_MASTER_PLAN.md)                                                 | Plan, assumptions, decisions, phase gates    |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)                                                                     | Architecture, structure, data model, ADRs    |
-| [docs/ACCOUNTING_RULES.md](docs/ACCOUNTING_RULES.md)                                                             | Chart of accounts, posting rules, invariants |
-| [docs/SECURITY.md](docs/SECURITY.md)                                                                             | Threat model and controls                    |
-| [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)                                                   | Phase status and evidence                    |
-| [docs/DATABASE.md](docs/DATABASE.md)                                                                             | Schema, conventions, migrations              |
-| [docs/API.md](docs/API.md)                                                                                       | API conventions and endpoints                |
-| [docs/CHANGELOG.md](docs/CHANGELOG.md)                                                                           | Notable changes                              |
+| Document                                                                                                         | Purpose                                         |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| [BusinessOS_Master_Development_Prompt_and_Phase_Plan.md](BusinessOS_Master_Development_Prompt_and_Phase_Plan.md) | Normative product specification                 |
+| [docs/BUSINESSOS_MASTER_PLAN.md](docs/BUSINESSOS_MASTER_PLAN.md)                                                 | Plan, assumptions, decisions, phase gates       |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)                                                                     | Architecture, structure, data model, ADRs       |
+| [docs/ACCOUNTING_RULES.md](docs/ACCOUNTING_RULES.md)                                                             | Chart of accounts, posting rules, invariants    |
+| [docs/SECURITY.md](docs/SECURITY.md)                                                                             | Threat model and controls                       |
+| [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)                                                   | Phase status and evidence                       |
+| [docs/DATABASE.md](docs/DATABASE.md)                                                                             | Schema, conventions, migrations                 |
+| [docs/API.md](docs/API.md)                                                                                       | API conventions and endpoints                   |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)                                                                         | Server setup, release, TLS, monitoring, backups |
+| [docs/RUNBOOKS.md](docs/RUNBOOKS.md)                                                                             | Incident and operations procedures              |
+| [docs/CHANGELOG.md](docs/CHANGELOG.md)                                                                           | Notable changes                                 |
 
 ## Local setup
 

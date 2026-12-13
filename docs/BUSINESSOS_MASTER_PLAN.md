@@ -1,12 +1,12 @@
 # BusinessOS — Master Plan
 
-|                         |                                                                                                                                     |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Product                 | BusinessOS, an internal operations and financial-control platform                                                                   |
-| Company                 | SHM Technologies                                                                                                                    |
-| Normative specification | [`/BusinessOS_Master_Development_Prompt_and_Phase_Plan.md`](../BusinessOS_Master_Development_Prompt_and_Phase_Plan.md) (the "Spec") |
-| Plan version            | 0.1 (Phase 0), 2026-12-11                                                                                                           |
-| Current phase           | **Phases 0–4 and 6–8 complete; Phase 5 waits for the Razorpay test-mode run (keys); Phase 9 (hardening and release) next**          |
+|                         |                                                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Product                 | BusinessOS, an internal operations and financial-control platform                                                                                       |
+| Company                 | SHM Technologies                                                                                                                                        |
+| Normative specification | [`/BusinessOS_Master_Development_Prompt_and_Phase_Plan.md`](../BusinessOS_Master_Development_Prompt_and_Phase_Plan.md) (the "Spec")                     |
+| Plan version            | 0.1 (Phase 0), 2026-12-11                                                                                                                               |
+| Current phase           | **Phases 0–4 and 6–8 complete; Phase 5 waits for the Razorpay test-mode run (keys); Phase 9 in progress: hardening done, deployment waits for D13–D15** |
 
 This document turns the Spec into an executable plan. Where this plan and the Spec disagree, the Spec wins unless a deviation is recorded in [§6 Documented deviations](#6-documented-deviations-from-the-spec).
 
@@ -197,7 +197,7 @@ Tasks: P&L, balance sheet, cash flow (direct method from cash-account lines), tr
 
 **Acceptance:** reports reconcile to ledger · FY and period boundaries correct (Asia/Kolkata) · exports equal displayed data · jobs observable and idempotent on rerun · no duplicate notifications/postings.
 
-### Phase 9: Production hardening and release ☐
+### Phase 9: Production hardening and release ◐ (deployment waits for D13–D15)
 
 Tasks: security review, `pnpm audit`, auth/session/authorization test suites, upload tests, financial-invariant suite, Razorpay test verification, index and query review (EXPLAIN on hot paths), backup automation, **restore drill**, deployment (Nginx + systemd + TLS), monitoring/alerting, runbooks, final acceptance report.
 
