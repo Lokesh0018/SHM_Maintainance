@@ -559,12 +559,15 @@ model BankStatementLine {
   reference     String?   @db.VarChar(100)
   matchedLineId String?   @unique @map("matched_line_id") @db.Char(36)
   matchedAt     DateTime? @map("matched_at") @db.DateTime(3)
+  /// SHA-256 of (date, amount, description, reference, occurrence) for CSV imports: re-importing never duplicates.
+  importHash    String?   @map("import_hash") @db.Char(64)
   createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
 
   bankAccount BankAccount  @relation(fields: [bankAccountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   matchedLine JournalLine? @relation(fields: [matchedLineId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@unique([bankAccountId, importHash], map: "statement_lines_import_key")
   @@index([bankAccountId, txnDate])
   @@map("bank_statement_lines")
 }
@@ -1052,19 +1055,24 @@ enum NotificationSeverity {
 
 /// In-app notifications. `dedupe_key` is unique, so a retried or repeated job can never duplicate one.
 model Notification {
-  id         String               @id @default(uuid(7)) @db.Char(36)
-  type       String               @db.VarChar(60)
-  severity   NotificationSeverity @default(INFO)
-  title      String               @db.VarChar(200)
-  body       String?              @db.VarChar(1000)
-  linkPath   String?              @map("link_path") @db.VarChar(300)
-  entityType String?              @map("entity_type") @db.VarChar(60)
-  entityId   String?              @map("entity_id") @db.VarChar(64)
-  dedupeKey  String               @unique @map("dedupe_key") @db.VarChar(200)
-  readAt     DateTime?            @map("read_at") @db.DateTime(3)
-  createdAt  DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+  id          String               @id @default(uuid(7)) @db.Char(36)
+  type        String               @db.VarChar(60)
+  severity    NotificationSeverity @default(INFO)
+  title       String               @db.VarChar(200)
+  body        String?              @db.VarChar(1000)
+  linkPath    String?              @map("link_path") @db.VarChar(300)
+  entityType  String?              @map("entity_type") @db.VarChar(60)
+  entityId    String?              @map("entity_id") @db.VarChar(64)
+  dedupeKey   String               @unique @map("dedupe_key") @db.VarChar(200)
+  readAt      DateTime?            @map("read_at") @db.DateTime(3)
+  createdAt   DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+  /// Email delivery: null = not processed yet; SKIPPED, SENDING, SENT or FAILED (never resent automatically).
+  emailStatus String?              @map("email_status") @db.VarChar(10)
+  emailedAt   DateTime?            @map("emailed_at") @db.DateTime(3)
+  emailError  String?              @map("email_error") @db.VarChar(300)
 
   @@index([readAt, createdAt])
+  @@index([emailStatus, createdAt])
   @@index([entityType, entityId])
   @@map("notifications")
 }

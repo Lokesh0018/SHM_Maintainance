@@ -16,4 +16,5 @@ export * from './permissions.js';
 export * from './reports.js';
 export * from './resources.js';
 export * from './settings.js';
+export * from './statements.js';
 export * from './system.js';
