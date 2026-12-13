@@ -185,6 +185,13 @@ After all settlements, `RAZORPAY_CLEARING` should equal the sum of captured-but-
 | Salary payment                                                 | Dr `SALARY_PAYABLE` · Cr cash account                                                                                                                                 |
 | Salary advance paid                                            | Dr `EMPLOYEE_ADVANCES` · Cr cash account                                                                                                                              |
 
+**Implementation notes (Phase 7):**
+
+- Salary record: expense = gross + incentives − unpaid leave; net = expense − TDS − advance recovery. `SALARY_RECORD`/`SALARY_ACCRUED` posts Dr `SALARY_EXPENSE` (expense) · Cr `SALARY_PAYABLE` (net) · Cr `TDS_PAYABLE` (TDS) · Cr `EMPLOYEE_ADVANCES` (recovery), dated the month end (or today if earlier). There is no bank line.
+- `SALARY_PAYMENT`/`SALARY_PAID`: Dr `SALARY_PAYABLE` · Cr bank, at most net − paid. `EMPLOYEE_ADVANCE`/`ADVANCE_PAID`: Dr `EMPLOYEE_ADVANCES` · Cr bank. Voids are exact reversals; an accrual with payments, or an advance already recovered, cannot be voided.
+- `SALARY_PAYABLE` and `EMPLOYEE_ADVANCES` are control accounts (manual journals refused). Unpaid-leave treatment, PF/ESI/PT and other statutory deductions need accountant rules before use **[ACCOUNTANT]**.
+- Leads, quotations, sales orders and purchase orders never post. A purchase order's bill posts the expense through the normal bill rule (§4.3).
+
 ### 4.7 Client advertising funds (digital marketing)
 
 | Event                           | Entry                                                                                     |

@@ -1,6 +1,6 @@
 # BusinessOS — Implementation Status
 
-Last updated: 2026-12-12 (Phase 6)
+Last updated: 2026-12-13 (Phase 7)
 
 | Phase | Name                                       | Status          | Gate                                                 |
 | ----- | ------------------------------------------ | --------------- | ---------------------------------------------------- |
@@ -11,11 +11,80 @@ Last updated: 2026-12-12 (Phase 6)
 | 4     | Website and infrastructure                 | ☑ Complete      | Gate passed 2026-12-12                               |
 | 5     | AMC and Razorpay                           | ◐ Code complete | Real test-mode run waits for keys (D12)              |
 | 6     | Projects, marketing, training              | ◐ Code complete | Full E2E rerun pending (low memory)                  |
-| 7     | Sales, purchases, employees, subscriptions | ☐ Not started   |                                                      |
+| 7     | Sales, purchases, employees, subscriptions | ◐ Code complete | Full E2E rerun pending (low memory)                  |
 | 8     | Reports, exports, automation               | ☐ Not started   |                                                      |
 | 9     | Production hardening and release           | ☐ Not started   | D13–D15                                              |
 
 Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLAN.md#4-decisions-that-need-the-owner-or-accountant).
+
+---
+
+## Phase 7: Sales pipeline, purchases, employees and software subscriptions
+
+**Status:** ◐ code complete; database suite green (93/93). Waiting on a full browser-suite rerun (stopped twice by low system memory; the new Phase 7 workflows passed individually).
+
+### Delivered
+
+- **Sales pipeline:**
+  - **Leads** (`LEAD/26-27/00001`) with source, stage (New → Contacted → Qualified → Quotation → Negotiation → Won/Lost), business line, estimated value, expected close date, next follow-up and lost reason.
+  - **Follow-ups** are logged, set the next date, and move a new lead to Contacted. Any lead can be converted into a client.
+- **Quotations** (`QUO/…`) are kept with every revision:
+  - A draft is edited in place; changing a sent quotation creates a new revision.
+  - Sent → accepted or rejected; acceptance needs a client and marks the lead Won.
+  - Lines use the shared invoice calculation (discount, GST).
+- **Sales orders** (`SO/…`):
+  - Created from an accepted quotation (once) or directly.
+  - "Create invoice draft" copies the lines into a normal draft invoice linked to the order.
+  - The order shows order value, invoiced, collected and remaining.
+  - It can't be cancelled once invoiced.
+- **Pipeline view:** open pipeline, open quotations and won this FY, labelled as forecast; stage bars; follow-ups due. **Nothing in the pipeline posts or counts as revenue.**
+- **Purchase orders** (`PO/…`):
+  - Draft → issued → closed or cancelled.
+  - "Record vendor bill" creates a draft bill from the order's lines, linked to the order.
+  - The order shows ordered, billed, paid and left to bill.
+  - **The expense is posted only when the bill is recorded.**
+- **Employees** (`EMP-0001`) with designation, department, dates and status. **Salary structures** are effective-dated (history kept); project team members can link to employees.
+- **Payroll:**
+  - **Prepare drafts** for a month from the salary structures (idempotent; one live record per employee and month).
+  - **Edit** incentives, unpaid leave, TDS and advance recovery.
+  - **Accrue:** Dr salary expense · Cr Salary Payable · Cr TDS Payable · Cr Employee Advances. No bank line.
+  - **Pay** separately (Dr Salary Payable · Cr bank, never more than is payable), and **void** by exact reversal. Accrued records are immutable (DB trigger).
+- **Salary advances:** Dr Employee Advances · Cr bank, recovered through salaries; recovery can't exceed the outstanding advance. Salary Payable and Employee Advances are now control accounts. A reconciliation compares each ledger balance with the payroll records.
+- **Software subscription register:**
+  - Records provider, product, plan, owner, price, currency, INR charged, interval, start and renewal dates, payment method, vendor, project and status.
+  - **Normalised monthly and annual INR** cost, plus **billed in the last 12 months** from linked recorded bills.
+  - **Renew** moves the renewal date forward and can create a linked draft bill.
+- **Reminders:** software renewals within 7 days, and lead follow-ups that are due.
+- **Attachments** for purchase orders, quotations, software subscriptions and employees.
+- **Client and party pickers:** the invoice/bill editor and the website form now search the server and keep the chosen party listed. This closes the 100-client limit from Phases 3–4.
+
+### Acceptance criteria
+
+| Criterion                                                      | Evidence                                                                                                                                                                                                                                   |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Pipeline values are not reported as realised revenue           | Integration: lead, follow-up, quotation with revisions, acceptance, sales order and draft invoice create no journal entries; the issued invoice creates the only one; pipeline labelled forecast; E2E                                      |
+| Purchase orders are not automatically treated as paid expenses | Integration: issued PO and draft bill post nothing; AP moves only when the bill is recorded                                                                                                                                                |
+| Vendor bills and payments reconcile                            | Integration: PO → bill → payment; AP back to its starting balance; PO shows billed = paid = ₹1,00,000; bill PAID                                                                                                                           |
+| Salary accrual and payment are distinct                        | Integration: accrual lines (5000 ₹36,000 / 2400 −₹30,500 / 2150 −₹1,500 / 1220 −₹4,000) have no bank line and leave the bank unchanged; payment is a separate entry; overpayment refused; payroll reconciliation difference unchanged; E2E |
+| Software recurring costs are visible                           | Integration: USD ₹1,700/month → ₹20,400/year; ₹24,000/year → ₹2,000/month; renewal bill shows in billed spend; reminder raised once                                                                                                        |
+
+### Commands executed and results
+
+| Command                                    | Result                                                                                                         |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `prisma migrate deploy` (dev and test)     | ✅ 2 new migrations; no drift                                                                                  |
+| `pnpm -r test`                             | ✅ shared 33, api 259, web 14                                                                                  |
+| `pnpm test:integration`                    | ✅ 93 passed (4 new)                                                                                           |
+| `pnpm test:e2e`                            | ◐ New Phase 7 workflows (2) and screenshots passed individually; full-suite rerun stopped by low system memory |
+| `pnpm lint`, typecheck, `prettier --check` | ✅ clean                                                                                                       |
+
+### Known limitations
+
+- Credit notes are not built yet (Spec Part G list). Reductions are handled by cancelling and re-issuing invoices.
+- Sales-order invoicing copies all lines into a draft; part-invoicing is done by editing that draft (the order shows what is left).
+- Payroll is records and postings only: no statutory PF/ESI/PT calculation or payslips **[ACCOUNTANT]**.
+- Software costs in foreign currency use the INR amount the user enters (no exchange-rate feed).
+- Expense categories are the expense accounts of the chart of accounts (bills choose the account per line).
 
 ---
 

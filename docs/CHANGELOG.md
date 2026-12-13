@@ -4,6 +4,18 @@ All notable changes to BusinessOS are recorded here. Format based on [Keep a Cha
 
 ## [Unreleased]
 
+### Added (Phase 7, 2026-12-13)
+
+- Sales pipeline: leads, follow-ups, quotations with revisions, acceptance, sales orders and draft invoices from orders; pipeline forecast (never revenue).
+- Purchase orders with draft bills from orders (PO → bill → payment).
+- Employees, effective-dated salary structures, monthly payroll (prepare, accrue, pay, void), salary advances and recovery; payroll reconciliation.
+- Software subscription register with normalised monthly/annual INR cost, renewals and linked bills.
+- Reminders for software renewals and due follow-ups; attachments for POs, quotations, subscriptions and employees.
+
+### Fixed (Phase 7)
+
+- Invoice/bill editor and website form party pickers search the server (no 100-client limit).
+
 ### Added (Phase 6, 2026-12-12)
 
 - Industrial projects: configurable types, milestones (invoiced once), team, accountant-reviewed revenue deferral/release, profitability with CSV export.

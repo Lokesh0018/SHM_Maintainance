@@ -6,7 +6,7 @@
 | Company                 | SHM Technologies                                                                                                                    |
 | Normative specification | [`/BusinessOS_Master_Development_Prompt_and_Phase_Plan.md`](../BusinessOS_Master_Development_Prompt_and_Phase_Plan.md) (the "Spec") |
 | Plan version            | 0.1 (Phase 0), 2026-12-11                                                                                                           |
-| Current phase           | **Phase 6 code complete, full E2E rerun pending (Phase 5 Razorpay test-mode run still waits for keys); Phase 7 next**               |
+| Current phase           | **Phases 6–7 code complete (full E2E rerun pending); Phase 5 Razorpay test-mode run waits for keys; Phase 8 next**                  |
 
 This document turns the Spec into an executable plan. Where this plan and the Spec disagree, the Spec wins unless a deviation is recorded in [§6 Documented deviations](#6-documented-deviations-from-the-spec).
 
@@ -185,7 +185,7 @@ Tasks: projects (configurable types), milestones, team, cost allocation linked t
 
 **Acceptance:** contract / invoiced / collected / recognized are separate figures · project costs trace to source documents · service fee ≠ client ad budget · installment balances correct · no double posting.
 
-### Phase 7: Sales, purchases, employees and subscriptions ☐
+### Phase 7: Sales, purchases, employees and subscriptions ◐ (full E2E rerun pending)
 
 Tasks: leads and follow-ups · quotations with revisions and items · sales orders/contracts → invoice · purchase orders → vendor bills (3-way linkage, no auto-expense) · employees, salary structures, monthly salary accrual, advances, salary payments · software subscription register with monthly/annual normalization and renewal reminders · posting rules for each.
 
@@ -228,6 +228,10 @@ Tasks: security review, `pnpm audit`, auth/session/authorization test suites, up
 | X17 | Each training student is billed through their own individual client record, created automatically on enrolment.                                                                                                                                                           | Installments become normal invoices and receipts, so receivables, ageing and reports include fees with no parallel ledger.                                         |
 | X18 | Project recognition uses accountant-reviewed DEFER/RELEASE adjustments against Deferred Revenue; no automatic percentage-of-completion.                                                                                                                                   | The spec asks for configurable, accountant-reviewed handling; automatic POC needs reliable progress measures that don't exist yet.                                 |
 | X19 | Client ad spend is recorded from a bank or cash account; vendor-bill-based ad spend is not linked to client funds yet.                                                                                                                                                    | Keeps the liability exact; bill-based spend needs a dedicated bill line rule (later phase).                                                                        |
+| X20 | Salary payments and advances have their own tables (`salary_payments`, `employee_advances`) instead of reusing `payments` (which needs a client or vendor).                                                                                                               | Payroll postings stay separate and clearly typed; Salary Payable and Employee Advances are control accounts owned by payroll.                                      |
+| X21 | Software subscription spend is recorded through vendor bills linked to the subscription (`vendor_bills.software_subscription_id`), not a `software_subscription_payments` table.                                                                                          | One expense path (bill → payment) for everything; no parallel postings.                                                                                            |
+| X22 | Quotation revisions are separate rows (`quotation_revisions` and their lines); `quotation_items` are per revision. Sales orders invoice through draft invoices (`invoices.source_type = SALES_ORDER`).                                                                    | Every revision stays visible; revenue only ever comes from issued invoices.                                                                                        |
+| X23 | Expense categories are the chart of accounts' expense accounts (configurable there) rather than a separate `expense_categories` table.                                                                                                                                    | Categories and posting accounts can never disagree.                                                                                                                |
 
 ---
 

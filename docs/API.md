@@ -169,3 +169,27 @@ Ledger error codes: `JOURNAL_UNBALANCED` (422, details include `difference`), `P
 | PUT                          | `/training/enrollments/:id/installments`                           | `training:write`                             | Reschedule uninvoiced installments             |
 | POST                         | `/training/enrollments/:id/status`                                 | `training:write`                             | Active / completed / dropped                   |
 | POST                         | `/training/installments/:id/invoice`                               | `training:write` + `sales:post`              | Invoice an installment                         |
+
+## Endpoints (Phase 7)
+
+| Method                   | Path                                                      | Permission                                        | Purpose                                   |
+| ------------------------ | --------------------------------------------------------- | ------------------------------------------------- | ----------------------------------------- |
+| GET                      | `/crm/pipeline`                                           | `crm:read`                                        | Forecast by stage (never revenue)         |
+| GET/POST · GET/PUT `:id` | `/crm/leads`                                              | `crm:read` / `crm:write`                          | Leads (`due=true` for follow-ups due)     |
+| POST                     | `/crm/leads/:id/activities` · `/convert`                  | `crm:write` (+ `clients:write` to convert)        | Follow-up; create client                  |
+| GET/POST · GET/PUT `:id` | `/crm/quotations`                                         | `crm:read` / `crm:write`                          | Quotations; PUT revises                   |
+| POST                     | `/crm/quotations/:id/send` · `/decision` · `/sales-order` | `crm:write`                                       | Send; accept/reject; create order         |
+| GET/POST · GET `:id`     | `/crm/sales-orders`                                       | `crm:read` / `crm:write`                          | Sales orders                              |
+| POST                     | `/crm/sales-orders/:id/invoice` · `/status`               | `crm:write` (+ `sales:write` to invoice)          | Draft invoice; close/cancel               |
+| GET/POST · GET/PUT `:id` | `/purchase-orders`                                        | `purchases:read` / `purchases:write`              | Purchase orders                           |
+| POST                     | `/purchase-orders/:id/status` · `/bill`                   | `purchases:write`                                 | Issue/close/cancel; draft bill from order |
+| GET/POST · GET/PUT `:id` | `/hr/employees`                                           | `hr:read` / `hr:write`                            | Employees                                 |
+| POST                     | `/hr/employees/:id/structures`                            | `hr:write`                                        | Salary change                             |
+| POST                     | `/hr/employees/:id/advances` · `/hr/advances/:id/void`    | `hr:payroll:post`                                 | Advances                                  |
+| GET                      | `/hr/payroll?month` · `/hr/payroll/reconciliation`        | `hr:read`                                         | Month view; ledger vs records             |
+| POST                     | `/hr/payroll/prepare`                                     | `hr:write`                                        | Draft salary records                      |
+| PUT/DELETE               | `/hr/salaries/:id`                                        | `hr:write`                                        | Edit/delete a draft                       |
+| POST                     | `/hr/salaries/:id/accrue` · `/void` · `/payments`         | `hr:payroll:post`                                 | Accrue; void; pay                         |
+| POST                     | `/hr/salary-payments/:id/void`                            | `hr:payroll:post`                                 | Void a payment                            |
+| GET/POST · PUT `:id`     | `/software-subscriptions`                                 | `software:read` / `software:write`                | Register with normalised costs            |
+| POST                     | `/software-subscriptions/:id/renew`                       | `software:write` (+ `purchases:write` for a bill) | Renewal and optional draft bill           |
