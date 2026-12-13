@@ -86,9 +86,9 @@ export function Brand({
 }) {
   const logo = (
     <img
-      src="/brand/logo.webp"
+      src="/brand/shm-mark.webp"
       alt={onExpand && collapsed ? '' : 'SHM Technologies'}
-      className="size-8 shrink-0 rounded-full bg-white"
+      className="size-8 shrink-0 rounded-full bg-white p-0.5"
     />
   );
   return (

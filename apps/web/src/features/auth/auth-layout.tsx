@@ -14,7 +14,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           className="pointer-events-none absolute -bottom-56 -left-32 size-[560px] rounded-full border border-[#5aa9ff]/10"
         />
         <div className="relative flex items-center gap-3">
-          <img src="/brand/logo.webp" alt="" className="size-11 rounded-full bg-white" />
+          <img src="/brand/shm-mark.webp" alt="" className="size-11 rounded-full bg-white p-0.5" />
           <div className="leading-tight">
             <p className="text-base font-semibold text-white">BusinessOS</p>
             <p className="text-xs text-white/60">SHM Technologies</p>
@@ -36,13 +36,13 @@ export function AuthLayout({ children }: { children: ReactNode }) {
 
       <main className="flex items-center justify-center bg-surface px-4 py-10 sm:px-8">
         <div className="w-full max-w-[400px]">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <img src="/brand/logo.webp" alt="" className="size-10 rounded-full" />
-            <div className="leading-tight">
-              <p className="font-semibold">BusinessOS</p>
-              <p className="text-xs text-muted-foreground">SHM Technologies</p>
-            </div>
-          </div>
+          <img
+            src="/brand/shm-logo.webp"
+            alt="SHM Maintenance: manage, monitor, maintain"
+            width={960}
+            height={374}
+            className="mb-8 h-auto w-56 sm:w-64"
+          />
           {children}
         </div>
       </main>

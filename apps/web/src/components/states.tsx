@@ -73,7 +73,7 @@ export function FullPageLoader({ label = 'Loading BusinessOS' }: { label?: strin
       aria-live="polite"
     >
       <div className="flex flex-col items-center gap-3">
-        <img src="/brand/logo.webp" alt="" className="size-12 animate-pulse rounded-full" />
+        <img src="/brand/shm-mark.webp" alt="" className="size-14 animate-pulse" />
         <span className="text-sm text-muted-foreground">{label}…</span>
       </div>
     </div>
