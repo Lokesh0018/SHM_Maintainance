@@ -45,6 +45,13 @@ export const PERMISSIONS = {
   MARKETING_WRITE: 'marketing:write',
   TRAINING_READ: 'training:read',
   TRAINING_WRITE: 'training:write',
+  CRM_READ: 'crm:read',
+  CRM_WRITE: 'crm:write',
+  HR_READ: 'hr:read',
+  HR_WRITE: 'hr:write',
+  PAYROLL_POST: 'hr:payroll:post',
+  SOFTWARE_READ: 'software:read',
+  SOFTWARE_WRITE: 'software:write',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -96,6 +103,13 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   'training:read': 'View institutions, courses, batches, enrollments and installments',
   'training:write':
     'Manage training records and enrollments (installment invoices need sales:post)',
+  'crm:read': 'View leads, follow-ups, quotations, sales orders and the pipeline',
+  'crm:write': 'Manage leads, quotations and sales orders (invoicing an order needs sales:write)',
+  'hr:read': 'View employees, salary structures, salary records and advances',
+  'hr:write': 'Manage employee records, salary structures and draft salary records',
+  'hr:payroll:post': 'Post salary accruals, salary payments and advances, and void them',
+  'software:read': 'View the software subscription register',
+  'software:write': 'Manage software subscriptions and record renewals',
 };
 
 export const SUPER_ADMIN_ROLE = 'SUPER_ADMIN';
