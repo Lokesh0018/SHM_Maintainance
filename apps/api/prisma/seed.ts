@@ -136,7 +136,10 @@ async function main(): Promise<void> {
   const db = createDb(url, 2);
 
   try {
-    await db.$transaction(async (tx) => seedReferenceData(tx));
+    await db.$transaction(async (tx) => seedReferenceData(tx), {
+      timeout: 120_000,
+      maxWait: 30_000,
+    });
     console.log(
       `Seeded ${ALL_PERMISSIONS.length} permissions, ${SUPER_ADMIN_ROLE} role, company settings and ${CHART_OF_ACCOUNTS.length} starter accounts.`,
     );

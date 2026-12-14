@@ -68,6 +68,8 @@ export async function storeWebhookEvent(
         payload: text,
         payloadSha256: createHash('sha256').update(input.rawBody).digest('hex'),
         providerCreatedAt: new Date(envelope.created_at * 1000),
+        // Due now by the app clock (the claim query compares with the app clock).
+        nextAttemptAt: new Date(),
       },
     ],
     skipDuplicates: true,
@@ -348,18 +350,22 @@ async function handleEvent(tx: Tx, ev: RazorpayEvent): Promise<Outcome> {
 
 /** Claims the next due event (SKIP LOCKED: safe with several workers and the API running at once). */
 async function claimNext(db: Db): Promise<string | null> {
+  // Compare with the app clock, not the database's NOW(): next_attempt_at and locked_until are
+  // written with the app clock, and on shared hosting the app and database run on different
+  // machines whose clocks can differ.
+  const now = new Date();
   return db.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM razorpay_events
-      WHERE status IN ('PENDING', 'FAILED') AND next_attempt_at <= NOW(3)
-        AND (locked_until IS NULL OR locked_until < NOW(3))
+      WHERE status IN ('PENDING', 'FAILED') AND next_attempt_at <= ${now}
+        AND (locked_until IS NULL OR locked_until < ${now})
       ORDER BY provider_created_at, received_at
       LIMIT 1 FOR UPDATE SKIP LOCKED`;
     const id = rows[0]?.id;
     if (!id) return null;
     await tx.razorpayEvent.update({
       where: { id },
-      data: { lockedUntil: new Date(Date.now() + 120_000), attempts: { increment: 1 } },
+      data: { lockedUntil: new Date(now.getTime() + 120_000), attempts: { increment: 1 } },
     });
     return id;
   });

@@ -3,6 +3,8 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import swaggerUi from 'swagger-ui-express';
 import type { AppDeps } from './deps.js';
 import { createLocalStorage, type FileStorage } from './lib/storage.js';
@@ -16,6 +18,9 @@ import { allRoutes } from './routes.js';
 import { createRazorpayGateway, type RazorpayGateway } from './modules/razorpay/gateway.js';
 import { mountRazorpayWebhook } from './modules/razorpay/webhook.js';
 import { createMailer, type Mailer } from './modules/email/email.service.js';
+
+/** Monorepo root (from src/app.ts or dist/app.js): relative SERVE_WEB_DIR values resolve here. */
+const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 export interface AppOptions {
   /** Disable IP rate limiting (integration tests exercise lockout logic directly). */
@@ -104,6 +109,37 @@ export function createApp(
   api.use(apiNotFound());
 
   app.use('/api/v1', api);
+  if (env.SERVE_WEB_DIR) mountWebApp(app, path.resolve(REPO_ROOT, env.SERVE_WEB_DIR));
   app.use(errorHandler(logger));
   return app;
+}
+
+/**
+ * Serves the built web app when there is no Nginx in front (shared hosting): hashed assets are
+ * cached for a year, every other GET outside /api falls back to index.html, never cached, so a new
+ * release is picked up on the next page load. Same rules as deploy/nginx/businessos.conf.
+ */
+function mountWebApp(app: Express, dir: string): void {
+  app.use(
+    '/assets',
+    express.static(path.join(dir, 'assets'), {
+      index: false,
+      immutable: true,
+      maxAge: '365d',
+    }),
+  );
+  // A missing asset is a plain 404, never the HTML fallback (which would break as a script).
+  app.use('/assets', (_req, res) => {
+    res.status(404).end();
+  });
+  app.use(
+    express.static(dir, {
+      index: false,
+      setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache'),
+    }),
+  );
+  app.get(/^(?!\/api\/).*/, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(dir, 'index.html'));
+  });
 }

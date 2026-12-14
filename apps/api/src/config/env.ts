@@ -58,6 +58,12 @@ const envSchema = z
     /** Private directory for uploaded files (must not be web-served). Relative paths resolve from the API directory. */
     ATTACHMENTS_DIR: z.string().min(1).default('storage/attachments'),
     /** How often the background worker runs scheduled jobs. */
+    /**
+     * Shared hosting (one Node.js process per site): run the background loops inside the web
+     * process instead of a separate worker, and serve the built web app from SERVE_WEB_DIR.
+     */
+    RUN_WORKER_IN_PROCESS: booleanFromString.default(false),
+    SERVE_WEB_DIR: z.string().min(1).optional(),
     WORKER_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(60),
     /** How often the worker processes queued Razorpay webhook events. */
     WEBHOOK_POLL_SECONDS: z.coerce.number().int().min(2).max(3600).default(15),

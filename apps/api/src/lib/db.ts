@@ -20,6 +20,9 @@ export function parseMysqlUrl(url: string) {
   };
 }
 
+export const STRICT_SQL_MODE =
+  'STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION';
+
 export function createDb(databaseUrl: string, poolSize = 10): PrismaClient {
   const conn = parseMysqlUrl(databaseUrl);
   const adapter = new PrismaMariaDb({
@@ -31,6 +34,21 @@ export function createDb(databaseUrl: string, poolSize = 10): PrismaClient {
     timezone: '+00:00',
     // MySQL 8 default auth (caching_sha2_password) over a non-TLS local connection.
     allowPublicKeyRetrieval: true,
+    // Per-connection guarantees that must not depend on server defaults (shared hosting runs
+    // MariaDB without strict mode and in the system time zone):
+    // - strict mode: reject out-of-range or invalid values instead of silently adjusting them;
+    // - UTC session time zone: NOW() and CURRENT_TIMESTAMP agree with the UTC values stored by
+    //   the app (CURRENT_TIMESTAMP defaults; the Razorpay queue compares with the app clock).
+    // Isolation is set per transaction (READ COMMITTED, lib/transactions.ts).
+    sessionVariables: {
+      sql_mode: STRICT_SQL_MODE,
+      time_zone: '+00:00',
+    },
+    // MariaDB only (/*M! … */ is a comment to MySQL): query parameters arrive as
+    // utf8mb4_general_ci while string literals take collation_connection, so Prisma's search SQL,
+    // LIKE CONCAT('%', ?, '%'), fails with "Illegal mix of collations" unless the two agree. The
+    // comparison itself still uses the column's collation.
+    initSql: ["/*M! SET SESSION collation_connection = 'utf8mb4_general_ci' */"],
   });
   return new PrismaClient({ adapter });
 }

@@ -30,7 +30,10 @@ export default async function setup(): Promise<void> {
 
   const db = createDb(url, 2);
   try {
-    await db.$transaction(async (tx) => seedReferenceData(tx));
+    await db.$transaction(async (tx) => seedReferenceData(tx), {
+      timeout: 120_000,
+      maxWait: 30_000,
+    });
   } finally {
     await db.$disconnect();
   }
