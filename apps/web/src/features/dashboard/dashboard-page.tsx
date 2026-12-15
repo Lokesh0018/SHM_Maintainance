@@ -12,9 +12,11 @@ import {
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   ArrowDownLeft,
+  ArrowRight,
   ArrowUpRight,
   BarChart3,
   CheckCircle2,
+  ChevronDown,
   CircleAlert,
   Globe,
   HardDrive,
@@ -29,7 +31,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import {
   Area,
   AreaChart,
@@ -143,7 +145,9 @@ function ChangeChip({
       className={cn(
         'num inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',
         onDark
-          ? 'bg-white/20 text-white'
+          ? good
+            ? 'bg-white text-success'
+            : 'bg-white text-danger'
           : good
             ? 'bg-success-soft text-success'
             : 'bg-danger-soft text-danger',
@@ -261,7 +265,11 @@ function ChartTooltip({
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl bg-navy px-3.5 py-2.5 text-xs text-white shadow-xl">
+    <div className="relative ml-2 rounded-xl bg-navy px-3.5 py-2.5 text-xs text-white shadow-xl">
+      <span
+        className="absolute -left-1.5 top-1/2 size-3 -translate-y-1/2 rotate-45 rounded-[2px] bg-navy"
+        aria-hidden
+      />
       <p className="mb-1.5 font-semibold text-white/80">{label}</p>
       {payload.map((p) => (
         <p key={p.name} className="flex items-center gap-2 py-0.5">
@@ -279,6 +287,49 @@ function LegendDot({ color, label }: { color: string; label: string }) {
     <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
       <span className="size-2.5 rounded-full" style={{ background: color }} aria-hidden />
       {label}
+    </span>
+  );
+}
+
+// Per-card period selector ("This year" pill in the reference), synced with the page period.
+const PeriodContext = createContext<{
+  preset: PeriodPreset;
+  setPreset: (p: Exclude<PeriodPreset, 'custom'>) => void;
+} | null>(null);
+const SELECT_LABELS: Record<Exclude<PeriodPreset, 'custom'>, string> = {
+  today: 'Today',
+  week: 'This week',
+  month: 'This month',
+  quarter: 'This quarter',
+  fy: 'This year',
+};
+
+function PeriodSelect() {
+  const ctx = useContext(PeriodContext);
+  if (!ctx) return null;
+  return (
+    <span className="relative inline-flex">
+      <select
+        aria-label="Period for this card and the page"
+        value={ctx.preset}
+        onChange={(e) => ctx.setPreset(e.target.value as Exclude<PeriodPreset, 'custom'>)}
+        className="h-8 cursor-pointer appearance-none rounded-full border border-border bg-surface-raised py-0 pl-3 pr-8 text-xs font-medium text-foreground transition-colors duration-200 hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {ctx.preset === 'custom' && (
+          <option value="custom" disabled>
+            Custom
+          </option>
+        )}
+        {(Object.keys(SELECT_LABELS) as Exclude<PeriodPreset, 'custom'>[]).map((p) => (
+          <option key={p} value={p}>
+            {SELECT_LABELS[p]}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+        aria-hidden
+      />
     </span>
   );
 }
@@ -396,9 +447,16 @@ function FinancialDashboard({ title }: { title: string }) {
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         </Tile>
       ) : (
-        <div className={q.isPlaceholderData ? 'opacity-60 transition-opacity' : undefined}>
-          <DashboardBody d={q.data} showRenewals={hasPermission(user, PERMISSIONS.INFRA_READ)} />
-        </div>
+        <PeriodContext.Provider
+          value={{
+            preset,
+            setPreset: (p) => setParams({ period: p }, { replace: true }),
+          }}
+        >
+          <div className={q.isPlaceholderData ? 'opacity-60 transition-opacity' : undefined}>
+            <DashboardBody d={q.data} showRenewals={hasPermission(user, PERMISSIONS.INFRA_READ)} />
+          </div>
+        </PeriodContext.Provider>
       )}
     </>
   );
@@ -509,7 +567,7 @@ function RevenueMix({ d }: { d: DashboardDto }) {
     <Tile
       title="Revenue mix"
       description="Recognised revenue by business line"
-      link={{ to: '/finance/profit-loss', label: 'P&L' }}
+      action={<PeriodSelect />}
     >
       {items.length === 0 ? (
         <p className="grid flex-1 place-items-center py-10 text-center text-sm text-muted-foreground">
@@ -519,7 +577,7 @@ function RevenueMix({ d }: { d: DashboardDto }) {
         <>
           <div className="relative flex items-center gap-4">
             <div
-              className="size-40 shrink-0"
+              className="size-44 shrink-0"
               role="img"
               aria-label={`Revenue share by business line: ${items
                 .map((v) => `${v.name} ${((v.amount / total) * 100).toFixed(0)}%`)
@@ -528,17 +586,17 @@ function RevenueMix({ d }: { d: DashboardDto }) {
               <ResponsiveContainer width="100%" height="100%">
                 <RadialBarChart
                   data={rings}
-                  innerRadius="38%"
+                  innerRadius="30%"
                   outerRadius="100%"
                   startAngle={90}
-                  endAngle={-270}
-                  barSize={9}
+                  endAngle={-180}
+                  barSize={12}
                 >
                   <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
                   <RadialBar
                     dataKey="share"
-                    cornerRadius={8}
-                    background={{ fill: 'var(--muted)' }}
+                    cornerRadius={12}
+                    background={{ fill: '#e2e8f0', cornerRadius: 12 }}
                     isAnimationActive={false}
                   />
                 </RadialBarChart>
@@ -564,12 +622,24 @@ function RevenueMix({ d }: { d: DashboardDto }) {
                 />
                 <span className="min-w-0 flex-1 truncate">{v.name}</span>
                 <span className="num font-semibold">{formatINR(v.amount.toFixed(2))}</span>
-                <span className="num w-12 rounded-full bg-muted py-0.5 text-center text-xs font-semibold text-muted-foreground">
+                <span
+                  className="num w-12 rounded-full py-0.5 text-center text-xs font-semibold"
+                  style={{
+                    background: `color-mix(in srgb, ${RING_COLORS[i] ?? '#94a3b8'} 14%, transparent)`,
+                    color: i === 3 ? 'var(--muted-foreground)' : RING_COLORS[i],
+                  }}
+                >
                   {((v.amount / total) * 100).toFixed(0)}%
                 </span>
               </li>
             ))}
           </ul>
+          <Link
+            to="/finance/profit-loss"
+            className="mt-4 inline-flex cursor-pointer items-center gap-1 self-start text-xs font-medium text-primary hover:underline"
+          >
+            Profit &amp; loss <ArrowRight className="size-3" aria-hidden />
+          </Link>
         </>
       )}
     </Tile>
@@ -590,7 +660,12 @@ function MonthlyChart({ d, className }: { d: DashboardDto; className?: string })
       className={className}
       title="Revenue vs expenses"
       description="Recognised per month (accrual)"
-      action={toggle}
+      action={
+        <>
+          <PeriodSelect />
+          {toggle}
+        </>
+      }
     >
       {table ? (
         <MonthTable
@@ -614,8 +689,8 @@ function MonthlyChart({ d, className }: { d: DashboardDto; className?: string })
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={data}
-                barGap={6}
-                barCategoryGap="28%"
+                barGap={5}
+                barCategoryGap="30%"
                 margin={{ top: 8, right: 4, left: 0, bottom: 0 }}
               >
                 <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
@@ -629,19 +704,20 @@ function MonthlyChart({ d, className }: { d: DashboardDto; className?: string })
                 />
                 <Tooltip
                   content={<ChartTooltip />}
-                  cursor={{ fill: 'var(--muted)', opacity: 0.5, radius: 10 }}
+                  offset={18}
+                  cursor={{ fill: 'var(--primary-soft)', opacity: 0.7, radius: 14 }}
                 />
                 <Bar
                   dataKey="Expenses"
                   fill={SLATE}
                   radius={[999, 999, 999, 999]}
-                  maxBarSize={18}
+                  maxBarSize={22}
                 />
                 <Bar
                   dataKey="Revenue"
                   fill="var(--primary)"
                   radius={[999, 999, 999, 999]}
-                  maxBarSize={18}
+                  maxBarSize={22}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -664,7 +740,12 @@ function CashTrendChart({ d, className }: { d: DashboardDto; className?: string 
       className={className}
       title="Cash flow"
       description="Money in and out of bank and cash per month (transfers excluded)"
-      action={toggle}
+      action={
+        <>
+          <PeriodSelect />
+          {toggle}
+        </>
+      }
     >
       {table ? (
         <MonthTable
@@ -708,7 +789,8 @@ function CashTrendChart({ d, className }: { d: DashboardDto; className?: string 
                 />
                 <Tooltip
                   content={<ChartTooltip />}
-                  cursor={{ stroke: 'var(--muted-foreground)', strokeDasharray: '3 3' }}
+                  offset={18}
+                  cursor={{ stroke: 'var(--primary)', strokeWidth: 1.5, strokeDasharray: '4 4' }}
                 />
                 <Area
                   type="monotone"
@@ -744,60 +826,154 @@ const ASSET_ICON: Record<AssetType, LucideIcon> = {
   SERVER: Server,
 };
 
+const BUBBLE_SLOTS = [
+  { cx: 78, cy: 78, color: 'var(--primary)' },
+  { cx: 132, cy: 112, color: '#3b82f6' },
+  { cx: 34, cy: 122, color: '#60a5fa' },
+  { cx: 128, cy: 38, color: '#93c5fd' },
+];
+
+/** Bubble cluster (reference "Customer Growth"): one bubble per asset type, area ∝ count. */
+function RenewalBubbles({ items }: { items: { label: string; count: number }[] }) {
+  const max = Math.max(...items.map((i) => i.count), 1);
+  return (
+    <svg
+      viewBox="0 0 170 160"
+      className="h-40 w-[170px] shrink-0"
+      role="img"
+      aria-label={`Renewals in the next 90 days: ${items
+        .map((i) => `${i.label} ${String(i.count)}`)
+        .join(', ')}`}
+    >
+      {items.map((it, i) => {
+        const slot = BUBBLE_SLOTS[i];
+        if (!slot) return null;
+        const r = 18 + 34 * Math.sqrt(it.count / max);
+        return (
+          <g key={it.label}>
+            <circle
+              cx={slot.cx}
+              cy={slot.cy}
+              r={r}
+              fill={slot.color}
+              fillOpacity={0.92}
+              stroke="white"
+              strokeWidth={3}
+            />
+            <text
+              x={slot.cx}
+              y={slot.cy}
+              textAnchor="middle"
+              dominantBaseline="central"
+              className="num"
+              fill={i === 3 ? 'var(--navy)' : 'white'}
+              fontSize={r > 34 ? 16 : 13}
+              fontWeight={700}
+            >
+              {it.count}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
 function UpcomingRenewals() {
   const q = useQuery({
     queryKey: ['infra', 'expiring', 'dashboard'],
     queryFn: () => api.get<ExpiringReportDto>('/infrastructure/expiring?days=90'),
   });
-  const rows = (q.data?.assets ?? []).filter((a) => a.status === 'ACTIVE').slice(0, 6);
+  const active = (q.data?.assets ?? []).filter((a) => a.status === 'ACTIVE');
+  const byType = (['DOMAIN', 'HOSTING', 'SSL', 'SERVER'] as const)
+    .map((t) => ({
+      type: t,
+      label: ASSET_TYPE_LABELS[t],
+      count: active.filter((a) => a.type === t).length,
+    }))
+    .filter((x) => x.count > 0)
+    .sort((a, b) => b.count - a.count);
+  const total = active.length;
+  const next = active.slice(0, 3);
   return (
     <Tile
-      title="Upcoming renewals"
-      description="Domains, hosting, SSL and servers in the next 90 days"
+      title="Renewals"
+      description="Due in the next 90 days, by type"
       link={{ to: '/infrastructure/renewals', label: 'All' }}
     >
       {q.isPending ? (
         <Skeleton className="h-56 rounded-xl" />
       ) : q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-      ) : rows.length === 0 ? (
+      ) : total === 0 ? (
         <div className="grid flex-1 place-items-center py-10 text-center">
           <CheckCircle2 className="mx-auto size-8 text-success" aria-hidden />
           <p className="mt-2 text-sm font-medium">Nothing due in the next 90 days</p>
         </div>
       ) : (
-        <ul className="-mx-2 flex flex-col">
-          {rows.map((a) => {
-            const Icon = ASSET_ICON[a.type];
-            return (
-              <li key={`${a.type}-${a.id}`}>
-                <Link
-                  to={
-                    a.website
-                      ? `/infrastructure/websites/${a.website.id}`
-                      : '/infrastructure/renewals'
-                  }
-                  className="flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2.5 transition-colors duration-200 hover:bg-surface"
-                >
-                  <span
-                    className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"
-                    aria-hidden
+        <>
+          <div className="flex items-center gap-4">
+            <RenewalBubbles items={byType} />
+            <ul className="min-w-0 flex-1 space-y-3">
+              {byType.map((t, i) => {
+                const Icon = ASSET_ICON[t.type];
+                return (
+                  <li key={t.type}>
+                    <div className="flex items-center gap-2 text-sm">
+                      <Icon className="size-3.5 text-muted-foreground" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate font-medium">{t.label}</span>
+                      <span className="num font-semibold">{t.count}</span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 rounded-full bg-muted" aria-hidden>
+                      <div
+                        className="h-1.5 rounded-full"
+                        style={{
+                          width: `${(t.count / total) * 100}%`,
+                          background: BUBBLE_SLOTS[i]?.color ?? 'var(--primary)',
+                        }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          <p className="mb-1 mt-5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Most urgent
+          </p>
+          <ul className="-mx-2 flex flex-col">
+            {next.map((a) => {
+              const Icon = ASSET_ICON[a.type];
+              return (
+                <li key={`${a.type}-${a.id}`}>
+                  <Link
+                    to={
+                      a.website
+                        ? `/infrastructure/websites/${a.website.id}`
+                        : '/infrastructure/renewals'
+                    }
+                    className="flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2 transition-colors duration-200 hover:bg-surface"
                   >
-                    <Icon className="size-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{a.name}</span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {ASSET_TYPE_LABELS[a.type]}
-                      {a.client ? ` · ${a.client.name}` : ''} · {formatDate(a.expiresOn)}
+                    <span
+                      className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"
+                      aria-hidden
+                    >
+                      <Icon className="size-4" />
                     </span>
-                  </span>
-                  <ExpiryBadge daysLeft={a.daysLeft} status={a.status} />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{a.name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {a.client ? `${a.client.name} · ` : ''}
+                        {formatDate(a.expiresOn)}
+                      </span>
+                    </span>
+                    <ExpiryBadge daysLeft={a.daysLeft} status={a.status} />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
     </Tile>
   );
