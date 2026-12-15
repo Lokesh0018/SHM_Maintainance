@@ -3,7 +3,8 @@ import { checkPasswordPolicy, loginRequestSchema } from './auth.js';
 
 describe('password policy', () => {
   it('requires a minimum length', () => {
-    expect(checkPasswordPolicy('short')).not.toHaveLength(0);
+    expect(checkPasswordPolicy('k7#qz')).toContain('Use at least 6 characters.');
+    expect(checkPasswordPolicy('k7#qzw')).toHaveLength(0);
     expect(checkPasswordPolicy('a-long-enough-passphrase')).toHaveLength(0);
   });
 

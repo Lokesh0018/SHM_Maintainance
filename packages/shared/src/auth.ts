@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import type { Permission } from './permissions.js';
 
-export const PASSWORD_MIN_LENGTH = 12;
+// Owner decision (2026-12-15): 6, down from 12. Two-factor sign-in is strongly recommended.
+export const PASSWORD_MIN_LENGTH = 6;
 export const PASSWORD_MAX_LENGTH = 128;
 
 /** Small deny-list of very common passwords; length rules carry most of the weight (NIST 800-63B). */
