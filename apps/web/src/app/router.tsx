@@ -53,43 +53,23 @@ const financeRoutes: RouteObject[] = [
   page('periods', 'Periods', P.LEDGER_READ, () =>
     import('@/features/finance/periods-page').then((m) => m.PeriodsPage),
   ),
-  ...(['invoices', 'bills'] as const).flatMap((kind) => {
-    const isInvoice = kind === 'invoices';
-    const perm = isInvoice ? P.SALES_READ : P.PURCHASES_READ;
-    const cfg = () =>
-      import('@/features/documents/config').then((m) =>
-        isInvoice ? m.INVOICE_CONFIG : m.BILL_CONFIG,
-      );
-    return [
-      page(kind, isInvoice ? 'Invoices' : 'Bills', perm, async () => {
-        const [{ DocumentsPage }, config] = await Promise.all([
-          import('@/features/documents/documents-page'),
-          cfg(),
-        ]);
-        return () => <DocumentsPage config={config} />;
-      }),
-      ...[`${kind}/new`, `${kind}/:id`].map((path) =>
-        page(
-          path,
-          path.endsWith('new')
-            ? isInvoice
-              ? 'New invoice'
-              : 'New bill'
-            : isInvoice
-              ? 'Invoice'
-              : 'Bill',
-          perm,
-          async () => {
-            const [{ DocumentPage }, config] = await Promise.all([
-              import('@/features/documents/document-page'),
-              cfg(),
-            ]);
-            return () => <DocumentPage key={path} config={config} />;
-          },
-        ),
-      ),
-    ];
+  // Vendor bills. Invoice pages were removed at the owner's request (2026-12-15).
+  page('bills', 'Bills', P.PURCHASES_READ, async () => {
+    const [{ DocumentsPage }, { BILL_CONFIG }] = await Promise.all([
+      import('@/features/documents/documents-page'),
+      import('@/features/documents/config'),
+    ]);
+    return () => <DocumentsPage config={BILL_CONFIG} />;
   }),
+  ...['bills/new', 'bills/:id'].map((path) =>
+    page(path, path.endsWith('new') ? 'New bill' : 'Bill', P.PURCHASES_READ, async () => {
+      const [{ DocumentPage }, { BILL_CONFIG }] = await Promise.all([
+        import('@/features/documents/document-page'),
+        import('@/features/documents/config'),
+      ]);
+      return () => <DocumentPage key={path} config={BILL_CONFIG} />;
+    }),
+  ),
   page('payments', 'Payments', P.PAYMENTS_READ, () =>
     import('@/features/payments/payments-page').then((m) => m.PaymentsPage),
   ),
@@ -161,13 +141,6 @@ const resourceRoutes: RouteObject[] = [
       { index: true, element: <Navigate to="pipeline" replace /> },
       page('pipeline', 'Pipeline', P.CRM_READ, () => sales().then((m) => m.PipelinePage)),
       page('leads/:id', 'Lead', P.CRM_READ, () => sales().then((m) => m.LeadPage)),
-      page('quotations', 'Quotations', P.CRM_READ, () => sales().then((m) => m.QuotationsPage)),
-      page('quotations/new', 'New quotation', P.CRM_WRITE, () =>
-        sales().then((m) => m.NewQuotationPage),
-      ),
-      page('quotations/:id', 'Quotation', P.CRM_READ, () => sales().then((m) => m.QuotationPage)),
-      page('orders', 'Sales Orders', P.CRM_READ, () => sales().then((m) => m.SalesOrdersPage)),
-      page('orders/:id', 'Sales order', P.CRM_READ, () => sales().then((m) => m.SalesOrderPage)),
     ],
   },
   {

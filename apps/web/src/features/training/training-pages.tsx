@@ -732,12 +732,7 @@ function EnrollmentRow({
             <Money value={i.amount} className="w-24 text-right" />
             {i.invoice ? (
               <>
-                <Link
-                  to={`/finance/invoices/${i.invoice.id}`}
-                  className="num text-primary hover:underline"
-                >
-                  {i.invoice.number}
-                </Link>
+                <span className="num">{i.invoice.number}</span>
                 <span className="text-muted-foreground">
                   paid {i.invoice.paid} of {i.invoice.total}
                 </span>

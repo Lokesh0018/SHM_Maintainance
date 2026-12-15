@@ -18,7 +18,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { toast } from 'sonner';
 import { hasPermission, useCurrentUser } from '@/app/auth';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -176,12 +176,9 @@ export function ProjectPage() {
                     </span>
                     <Money value={ms.amount} />
                     {ms.invoice ? (
-                      <Link
-                        to={`/finance/invoices/${ms.invoice.id}`}
-                        className="num text-xs text-primary hover:underline"
-                      >
+                      <span className="num text-xs">
                         {ms.invoice.number} · paid {ms.invoice.paid} of {ms.invoice.total}
-                      </Link>
+                      </span>
                     ) : (
                       <span className="flex gap-1">
                         {canInvoice && (

@@ -43,14 +43,6 @@ test('capture key screens', async ({ page }, info) => {
   await expect(page.getByRole('heading', { name: 'New journal entry' })).toBeVisible();
   await shot('journal-editor');
 
-  await page.goto('/finance/invoices/new');
-  await expect(page.getByRole('heading', { name: 'New invoice' })).toBeVisible();
-  await page.getByLabel('Line 1 description').fill('Annual maintenance');
-  await page.getByLabel('Line 1 price').fill('18000');
-  await page.getByLabel('Line 1 tax type').selectOption('CGST_SGST');
-  await page.getByLabel('Line 1 tax rate percent').fill('18');
-  await shot('invoice-editor');
-
   await page.goto('/finance/receivables');
   await expect(page.getByRole('heading', { name: 'Receivables' })).toBeVisible();
   await shot('receivables');

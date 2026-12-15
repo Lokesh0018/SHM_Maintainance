@@ -42,10 +42,12 @@ export function PartyDetailPage({ config }: { config: PartyConfig }) {
     queryKey: [config.kind, id],
     queryFn: () => api.get<PartyDto>(`${config.apiPath}/${id}`),
   });
+  const documents = config.documents;
   const docs = useQuery({
     queryKey: [config.kind, id, 'documents'],
     queryFn: () =>
-      api.list<Record<string, unknown>>(`${config.documents.apiPath}?partyId=${id}&pageSize=50`),
+      api.list<Record<string, unknown>>(`${documents?.apiPath ?? ''}?partyId=${id}&pageSize=50`),
+    enabled: documents !== null,
   });
   const payments = useQuery({
     queryKey: [config.kind, id, 'payments'],
@@ -113,11 +115,13 @@ export function PartyDetailPage({ config }: { config: PartyConfig }) {
                 </Button>
               </>
             )}
-            <Button asChild>
-              <Link to={`${config.documents.route}/new?partyId=${p.id}`}>
-                <Plus aria-hidden /> {config.documents.newLabel}
-              </Link>
-            </Button>
+            {documents && (
+              <Button asChild>
+                <Link to={`${documents.route}/new?partyId=${p.id}`}>
+                  <Plus aria-hidden /> {documents.newLabel}
+                </Link>
+              </Button>
+            )}
           </>
         }
       />
@@ -144,74 +148,76 @@ export function PartyDetailPage({ config }: { config: PartyConfig }) {
       </div>
       <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
         <div className="flex flex-col gap-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>{config.documents.label}</CardTitle>
-            </CardHeader>
-            {rows.length === 0 ? (
-              <CardContent>
-                <p className="text-sm text-muted-foreground">None yet.</p>
-              </CardContent>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-surface text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <tr>
-                      <th scope="col" className="px-4 py-2 font-medium">
-                        Number
-                      </th>
-                      <th scope="col" className="px-4 py-2 font-medium">
-                        Date
-                      </th>
-                      <th scope="col" className="hidden px-4 py-2 font-medium sm:table-cell">
-                        Due
-                      </th>
-                      <th scope="col" className="px-4 py-2 text-right font-medium">
-                        Total
-                      </th>
-                      <th scope="col" className="px-4 py-2 text-right font-medium">
-                        Outstanding
-                      </th>
-                      <th scope="col" className="px-4 py-2 font-medium">
-                        Status
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((d) => (
-                      <tr key={d.id} className="border-t">
-                        <td className="px-4 py-2">
-                          <Link
-                            className="font-mono text-xs text-primary hover:underline"
-                            to={`${config.documents.route}/${d.id}`}
-                          >
-                            {d.number ?? 'Draft'}
-                          </Link>
-                        </td>
-                        <td className="num px-4 py-2">{formatDate(d.date)}</td>
-                        <td className="num hidden px-4 py-2 sm:table-cell">
-                          {formatDate(d.dueDate)}
-                        </td>
-                        <td className="px-4 py-2 text-right">
-                          <Money value={d.total} />
-                        </td>
-                        <td className="px-4 py-2 text-right">
-                          <Money value={d.outstanding} />
-                        </td>
-                        <td className="px-4 py-2">
-                          <DocumentStatusBadge
-                            status={d.status}
-                            dueDate={d.dueDate}
-                            outstanding={d.outstanding}
-                          />
-                        </td>
+          {documents && (
+            <Card>
+              <CardHeader>
+                <CardTitle>{documents.label}</CardTitle>
+              </CardHeader>
+              {rows.length === 0 ? (
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">None yet.</p>
+                </CardContent>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-surface text-left text-xs uppercase tracking-wide text-muted-foreground">
+                      <tr>
+                        <th scope="col" className="px-4 py-2 font-medium">
+                          Number
+                        </th>
+                        <th scope="col" className="px-4 py-2 font-medium">
+                          Date
+                        </th>
+                        <th scope="col" className="hidden px-4 py-2 font-medium sm:table-cell">
+                          Due
+                        </th>
+                        <th scope="col" className="px-4 py-2 text-right font-medium">
+                          Total
+                        </th>
+                        <th scope="col" className="px-4 py-2 text-right font-medium">
+                          Outstanding
+                        </th>
+                        <th scope="col" className="px-4 py-2 font-medium">
+                          Status
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
+                    </thead>
+                    <tbody>
+                      {rows.map((d) => (
+                        <tr key={d.id} className="border-t">
+                          <td className="px-4 py-2">
+                            <Link
+                              className="font-mono text-xs text-primary hover:underline"
+                              to={`${documents.route}/${d.id}`}
+                            >
+                              {d.number ?? 'Draft'}
+                            </Link>
+                          </td>
+                          <td className="num px-4 py-2">{formatDate(d.date)}</td>
+                          <td className="num hidden px-4 py-2 sm:table-cell">
+                            {formatDate(d.dueDate)}
+                          </td>
+                          <td className="px-4 py-2 text-right">
+                            <Money value={d.total} />
+                          </td>
+                          <td className="px-4 py-2 text-right">
+                            <Money value={d.outstanding} />
+                          </td>
+                          <td className="px-4 py-2">
+                            <DocumentStatusBadge
+                              status={d.status}
+                              dueDate={d.dueDate}
+                              outstanding={d.outstanding}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
+          )}
           {showWebsites && (
             <Card>
               <CardHeader className="items-center">

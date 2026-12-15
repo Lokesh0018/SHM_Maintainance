@@ -584,12 +584,7 @@ export function MarketingContractPage() {
               {c.feeInvoices.map((i) => (
                 <li key={i.id} className="flex items-center justify-between gap-2 px-3 py-2">
                   <span className="min-w-0">
-                    <Link
-                      to={`/finance/invoices/${i.id}`}
-                      className="num text-primary hover:underline"
-                    >
-                      {i.number}
-                    </Link>
+                    <span className="num">{i.number}</span>
                     <span className="block truncate text-xs text-muted-foreground">
                       {formatDate(i.date)} · {i.label}
                     </span>

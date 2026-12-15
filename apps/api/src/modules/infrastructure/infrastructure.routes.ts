@@ -36,6 +36,7 @@ import {
   setReminderDays,
   updateAsset,
   updateWebsite,
+  websitePortfolio,
 } from './infrastructure.service.js';
 import { REMINDER_JOB, runExpiryReminders } from './reminders.job.js';
 
@@ -101,6 +102,16 @@ export const infrastructureRoutes: AnyRoute[] = [
     query: websiteListQuerySchema,
     async handler({ deps, query }) {
       return listWebsites(deps.db, query);
+    },
+  }),
+  defineRoute({
+    method: 'get',
+    path: '/infrastructure/portfolio',
+    summary: 'Every website with its domains, hosting, SSL and servers (overview page)',
+    tags,
+    access: read,
+    async handler({ deps }) {
+      return { data: await websitePortfolio(deps.db) };
     },
   }),
   defineRoute({

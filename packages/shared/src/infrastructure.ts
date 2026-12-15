@@ -344,6 +344,33 @@ export interface WebsiteDto extends Omit<WebsiteSummaryDto, 'counts'> {
   createdAt: string;
 }
 
+/** One website with every asset, for the Websites overview page. Server credentials are not included. */
+export interface WebsitePortfolioDto extends Omit<WebsiteSummaryDto, 'counts' | 'updatedAt'> {
+  domains: DomainDto[];
+  hosting: HostingDto[];
+  ssl: SslDto[];
+  servers: Omit<ServerDto, 'credentials'>[];
+}
+
+/** Totals for the Websites overview page, computed on the server (active assets only). */
+export interface WebsitePortfolioSummaryDto {
+  websites: number;
+  domains: number;
+  hosting: number;
+  ssl: number;
+  servers: number;
+  /** Yearly running cost: monthly x12, quarterly x4, biennial /2; one-time and other excluded. */
+  annualCost: string;
+  dueIn30Days: { count: number; cost: string };
+  expired: number;
+  manualRenewal: number;
+}
+
+export interface WebsitePortfolioResponse {
+  websites: WebsitePortfolioDto[];
+  summary: WebsitePortfolioSummaryDto;
+}
+
 export interface ExpiringAssetDto {
   type: AssetType;
   id: string;

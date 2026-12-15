@@ -14,7 +14,9 @@ export interface PartyConfig {
   readPermission: Permission;
   writePermission: Permission;
   schema: typeof clientInputSchema | typeof vendorInputSchema;
-  documents: { label: string; apiPath: '/invoices' | '/bills'; route: string; newLabel: string };
+  /** Documents listed on the party's page (vendor bills). Clients have none: invoice pages were
+   *  removed at the owner's request (2026-12-15). */
+  documents: { label: string; apiPath: '/bills'; route: string; newLabel: string } | null;
   outstandingLabel: string;
 }
 
@@ -27,12 +29,7 @@ export const CLIENT_CONFIG: PartyConfig = {
   readPermission: PERMISSIONS.CLIENTS_READ,
   writePermission: PERMISSIONS.CLIENTS_WRITE,
   schema: clientInputSchema,
-  documents: {
-    label: 'Invoices',
-    apiPath: '/invoices',
-    route: '/finance/invoices',
-    newLabel: 'New invoice',
-  },
+  documents: null,
   outstandingLabel: 'Receivable',
 };
 

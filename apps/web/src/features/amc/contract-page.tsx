@@ -361,12 +361,7 @@ export function ContractPage() {
                           {formatDate(cy.periodStart)} – {formatDate(cy.periodEnd)}
                         </td>
                         <td className="px-4 py-2">
-                          <Link
-                            to={`/finance/invoices/${cy.invoiceId}`}
-                            className="num text-primary hover:underline"
-                          >
-                            {cy.invoiceNumber ?? 'Draft'}
-                          </Link>
+                          <span className="num">{cy.invoiceNumber ?? 'Draft'}</span>
                           <span className="ml-2 text-xs text-muted-foreground">
                             {cy.invoiceStatus.replace('_', ' ').toLowerCase()}
                           </span>

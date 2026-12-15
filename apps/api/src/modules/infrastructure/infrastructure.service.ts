@@ -1,4 +1,5 @@
 import {
+  Decimal,
   DEFAULT_REMINDER_DAYS,
   businessToday,
   daysBetween,
@@ -14,6 +15,8 @@ import {
   type ServerDto,
   type SslDto,
   type WebsiteDto,
+  type WebsitePortfolioDto,
+  type WebsitePortfolioResponse,
   type WebsiteListQuery,
   type WebsiteSummaryDto,
   type credentialInputSchema,
@@ -281,6 +284,96 @@ export async function listWebsites(db: Db, q: WebsiteListQuery) {
     updatedAt: w.updatedAt.toISOString(),
   }));
   return { data, meta: { page: q.page, pageSize: q.pageSize, total } };
+}
+
+/**
+ * Every non-archived website with all of its domains, hosting, SSL certificates and servers, for the
+ * Websites overview page. One query; server credentials are left out.
+ */
+async function portfolioWebsites(db: Db): Promise<WebsitePortfolioDto[]> {
+  const rows = await db.website.findMany({
+    where: { status: { not: 'ARCHIVED' } },
+    include: {
+      client: { select: { id: true, name: true } },
+      domains: { orderBy: { name: 'asc' } },
+      hostingServices: { orderBy: { expiresOn: 'asc' } },
+      sslCertificates: { orderBy: { expiresOn: 'asc' } },
+      servers: { orderBy: { name: 'asc' }, include: { credentials: true } },
+    },
+    orderBy: { name: 'asc' },
+  });
+  return rows.map((w) => ({
+    id: w.id,
+    name: w.name,
+    primaryUrl: w.primaryUrl,
+    environment: w.environment,
+    status: w.status,
+    techStack: w.techStack,
+    client: w.client,
+    nextExpiry: nextExpiry(w),
+    domains: w.domains.map(domainDto),
+    hosting: w.hostingServices.map(hostingDto),
+    ssl: w.sslCertificates.map(sslDto),
+    servers: w.servers.map((r) => {
+      const { credentials: _omit, ...server } = serverDto(r);
+      return server;
+    }),
+  }));
+}
+
+const YEARLY: Record<string, number | null> = {
+  MONTHLY: 12,
+  QUARTERLY: 4,
+  ANNUAL: 1,
+  BIENNIAL: 0.5,
+  ONE_TIME: null,
+  OTHER: null,
+};
+
+/** The overview page's data: every website with its assets, plus money and status totals. */
+export async function websitePortfolio(db: Db): Promise<WebsitePortfolioResponse> {
+  const websites = await portfolioWebsites(db);
+  let annual = new Decimal(0);
+  let dueCost = new Decimal(0);
+  let dueCount = 0;
+  let expired = 0;
+  let manual = 0;
+  const counts = { domains: 0, hosting: 0, ssl: 0, servers: 0 };
+  const priced = (cost: string | null, perYear: number | null) => {
+    if (cost !== null && perYear !== null) annual = annual.plus(new Decimal(cost).times(perYear));
+  };
+  for (const w of websites) {
+    const assets = [
+      ...w.domains.map((d) => ({ ...d, price: d.renewalCost, perYear: 1 })),
+      ...w.hosting.map((h) => ({ ...h, price: h.cost, perYear: YEARLY[h.billingCycle] ?? null })),
+      ...w.ssl.map((c) => ({ ...c, price: null, perYear: null })),
+      ...w.servers.map((v) => ({ ...v, price: v.cost, perYear: YEARLY[v.billingCycle] ?? null })),
+    ].filter((a) => a.status === 'ACTIVE');
+    counts.domains += w.domains.filter((d) => d.status === 'ACTIVE').length;
+    counts.hosting += w.hosting.filter((h) => h.status === 'ACTIVE').length;
+    counts.ssl += w.ssl.filter((c) => c.status === 'ACTIVE').length;
+    counts.servers += w.servers.filter((v) => v.status === 'ACTIVE').length;
+    for (const a of assets) {
+      priced(a.price, a.perYear);
+      if (a.daysLeft !== null && a.daysLeft < 0) expired++;
+      if (a.daysLeft !== null && a.daysLeft >= 0 && a.daysLeft <= 30) {
+        dueCount++;
+        if (a.price !== null) dueCost = dueCost.plus(a.price);
+      }
+      if (!a.autoRenew && a.expiresOn !== null) manual++;
+    }
+  }
+  return {
+    websites,
+    summary: {
+      websites: websites.length,
+      ...counts,
+      annualCost: annual.toFixed(2),
+      dueIn30Days: { count: dueCount, cost: dueCost.toFixed(2) },
+      expired,
+      manualRenewal: manual,
+    },
+  };
 }
 
 export async function getWebsite(db: Db, id: string): Promise<WebsiteDto> {

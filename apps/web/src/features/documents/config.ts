@@ -19,25 +19,6 @@ export interface DocConfig {
   paymentDirection: 'RECEIPT' | 'DISBURSEMENT';
 }
 
-export const INVOICE_CONFIG: DocConfig = {
-  kind: 'invoice',
-  singular: 'Invoice',
-  plural: 'Invoices',
-  apiPath: '/invoices',
-  route: '/finance/invoices',
-  partyApi: '/clients',
-  partyLabel: 'Client',
-  partyRoute: '/clients',
-  dateLabel: 'Issue date',
-  postAction: 'issue',
-  postLabel: 'Issue invoice',
-  readPermission: PERMISSIONS.SALES_READ,
-  writePermission: PERMISSIONS.SALES_WRITE,
-  postPermission: PERMISSIONS.SALES_POST,
-  openStatuses: ['ISSUED', 'PARTIALLY_PAID'],
-  paymentDirection: 'RECEIPT',
-};
-
 export const BILL_CONFIG: DocConfig = {
   kind: 'bill',
   singular: 'Bill',

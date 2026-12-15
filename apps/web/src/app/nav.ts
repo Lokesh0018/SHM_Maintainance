@@ -5,7 +5,6 @@ import {
   BookOpenText,
   CalendarRange,
   FileInput,
-  FileText,
   Globe,
   CalendarClock,
   Wrench,
@@ -18,8 +17,6 @@ import {
   Cog,
   AppWindow,
   ClipboardCheck,
-  FileSpreadsheet,
-  ShoppingCart,
   Building2,
   Factory,
   GraduationCap,
@@ -58,7 +55,7 @@ export interface NavSection {
 /**
  * Hidden from the menu at the owner's request (2026-12-15), pages still reachable by link (from
  * notifications, reports and payments): Pipeline, Employees, Payroll, AMC Contracts and
- * Maintenance Plans.
+ * Maintenance Plans. Removed completely: Quotations, Sales Orders and Invoices.
  *
  * Only modules that actually work are listed. Each phase adds its modules here
  * (docs/BUSINESSOS_MASTER_PLAN.md §6, deviation X5: no placeholder navigation).
@@ -69,24 +66,6 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Sales',
     items: [
       { label: 'Clients', to: '/clients', icon: Users, permission: PERMISSIONS.CLIENTS_READ },
-      {
-        label: 'Quotations',
-        to: '/sales/quotations',
-        icon: FileSpreadsheet,
-        permission: PERMISSIONS.CRM_READ,
-      },
-      {
-        label: 'Sales Orders',
-        to: '/sales/orders',
-        icon: ShoppingCart,
-        permission: PERMISSIONS.CRM_READ,
-      },
-      {
-        label: 'Invoices',
-        to: '/finance/invoices',
-        icon: FileText,
-        permission: PERMISSIONS.SALES_READ,
-      },
       {
         label: 'Receivables',
         to: '/finance/receivables',

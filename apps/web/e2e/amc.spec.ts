@@ -53,7 +53,8 @@ test.describe('AMC contracts', () => {
     // Invoice the first cycle: invoiced and outstanding, nothing collected
     await page.getByRole('button', { name: 'Invoice next cycle' }).click();
     await expect(page.getByText('Invoice issued for the next cycle')).toBeVisible();
-    await expect(page.getByRole('link', { name: /^INV\// })).toBeVisible();
+    // Invoice numbers show as text: invoice pages were removed (2026-12-15).
+    await expect(page.getByText(/^INV\//).first()).toBeVisible();
     await expect(page.getByText('₹14,160.00').first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Invoice next cycle' })).toHaveCount(0);
 

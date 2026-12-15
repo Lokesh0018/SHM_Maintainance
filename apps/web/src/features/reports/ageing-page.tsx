@@ -31,7 +31,8 @@ export function AgeingPage({ kind }: { kind: 'RECEIVABLES' | 'PAYABLES' }) {
     queryFn: () =>
       api.get<AgeingReportDto>(`/reports/${isAr ? 'receivables' : 'payables'}?asOf=${asOf}`),
   });
-  const docRoute = isAr ? '/finance/invoices' : '/finance/bills';
+  // Bills open their page; invoice pages were removed (2026-12-15), so invoices show as text.
+  const docRoute = isAr ? null : '/finance/bills';
   const partyRoute = isAr ? '/clients' : '/vendors';
 
   const exportCsv = (d: AgeingReportDto) =>
@@ -202,12 +203,16 @@ export function AgeingPage({ kind }: { kind: 'RECEIVABLES' | 'PAYABLES' }) {
                         p.documents.map((d) => (
                           <tr key={d.id} className="border-t bg-surface/40 text-xs">
                             <td className="py-1.5 pl-14 pr-4">
-                              <Link
-                                to={`${docRoute}/${d.id}`}
-                                className="font-mono text-primary hover:underline"
-                              >
-                                {d.number}
-                              </Link>
+                              {docRoute ? (
+                                <Link
+                                  to={`${docRoute}/${d.id}`}
+                                  className="font-mono text-primary hover:underline"
+                                >
+                                  {d.number}
+                                </Link>
+                              ) : (
+                                <span className="font-mono">{d.number}</span>
+                              )}
                               <span className="ml-2 text-muted-foreground">
                                 due {formatDate(d.dueDate)}
                                 {d.daysOverdue > 0 && ` · ${d.daysOverdue} days overdue`}

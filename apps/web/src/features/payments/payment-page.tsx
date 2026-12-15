@@ -46,7 +46,8 @@ export function PaymentPage() {
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const p = q.data;
   const isReceipt = p.direction === 'RECEIPT';
-  const docRoute = isReceipt ? '/finance/invoices' : '/finance/bills';
+  // Bills open their page; invoice pages were removed (2026-12-15), so invoices show as text.
+  const docRoute = isReceipt ? null : '/finance/bills';
 
   return (
     <>
@@ -120,12 +121,16 @@ export function PaymentPage() {
                     className={cn('border-t', a.voided && 'text-muted-foreground line-through')}
                   >
                     <td className="px-4 py-2">
-                      <Link
-                        className="font-mono text-xs text-primary hover:underline"
-                        to={`${docRoute}/${a.documentId}`}
-                      >
-                        {a.documentNumber}
-                      </Link>
+                      {docRoute ? (
+                        <Link
+                          className="font-mono text-xs text-primary hover:underline"
+                          to={`${docRoute}/${a.documentId}`}
+                        >
+                          {a.documentNumber}
+                        </Link>
+                      ) : (
+                        <span className="font-mono text-xs">{a.documentNumber}</span>
+                      )}
                     </td>
                     <td className="num px-4 py-2">{formatDate(a.allocationDate)}</td>
                     <td className="px-4 py-2 text-right">

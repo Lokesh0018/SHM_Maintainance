@@ -52,7 +52,8 @@ test.describe('projects, marketing and training', () => {
 
     await page.getByRole('button', { name: 'Invoice', exact: true }).click();
     await page.getByRole('button', { name: 'Issue invoice' }).click();
-    await expect(page.getByRole('link', { name: /^INV\// })).toBeVisible();
+    // Invoice numbers show as text: invoice pages were removed (2026-12-15).
+    await expect(page.getByText(/^INV\//).first()).toBeVisible();
     // Contract value stays 5,00,000; recognised revenue is only the invoiced milestone.
     await expect(page.getByText('₹5,00,000.00')).toBeVisible();
     await expect(page.getByText('₹1,00,000.00').first()).toBeVisible();
@@ -121,7 +122,8 @@ test.describe('projects, marketing and training', () => {
     await expect(page.getByText(`Student ${stamp}`)).toBeVisible();
 
     await page.getByRole('button', { name: 'Invoice' }).first().click();
-    await expect(page.getByRole('link', { name: /^INV\// })).toBeVisible();
+    // Invoice numbers show as text: invoice pages were removed (2026-12-15).
+    await expect(page.getByText(/^INV\//).first()).toBeVisible();
     expect(today()).toMatch(/^\d{4}-/);
   });
 });

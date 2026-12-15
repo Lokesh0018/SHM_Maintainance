@@ -14,7 +14,7 @@ async function signIn(page: Page) {
 test.describe('sales pipeline and payroll', () => {
   test.skip(({ isMobile }) => isMobile, 'Record editing is a desktop workflow.');
 
-  test('lead → quotation → acceptance → order → draft invoice', async ({ page }) => {
+  test('lead → client', async ({ page }) => {
     const company = `E2E Prospect ${Date.now()}`;
     await signIn(page);
     await page.goto('/sales/pipeline');
@@ -28,23 +28,8 @@ test.describe('sales pipeline and payroll', () => {
     await page.getByRole('button', { name: 'Create client from lead' }).click();
     await expect(page.getByRole('link', { name: company })).toBeVisible();
 
-    await page.getByRole('link', { name: 'New quotation' }).click();
-    await page.getByLabel('Line 1 description').fill('E-commerce website build');
-    await page.getByLabel('Line 1 business line').selectOption({ label: 'Website services' });
-    await page.getByLabel('Line 1 price').fill('200000');
-    await expect(page.getByText('₹2,36,000.00').first()).toBeVisible();
-    await page.getByRole('button', { name: 'Save quotation' }).click();
-    await expect(page.getByRole('heading', { name: /^Quotation QUO\// })).toBeVisible();
-
-    await page.getByRole('button', { name: 'Mark sent' }).click();
-    await page.getByRole('button', { name: 'Accepted' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
-    await page.getByRole('button', { name: 'Create sales order' }).click();
-    await expect(page.getByRole('heading', { name: /^Sales order SO\// })).toBeVisible();
-    await expect(page.getByText('Commitment, not revenue')).toBeVisible();
-
-    await page.getByRole('button', { name: 'Create invoice draft' }).click();
-    await expect(page).toHaveURL(/\/finance\/invoices\//);
+    // Quotations and sales orders were removed at the owner's request (2026-12-15).
+    await expect(page.getByRole('link', { name: 'New quotation' })).toHaveCount(0);
   });
 
   test('employee → salary structure → accrue → pay', async ({ page }) => {

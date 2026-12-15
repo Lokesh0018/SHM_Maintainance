@@ -17,7 +17,9 @@ test.describe('income workflow', () => {
     'Document editing is a desktop workflow; mobile covers navigation.',
   );
 
-  test('client → invoice → partial receipt → receivables and dashboard', async ({ page }) => {
+  // Invoice pages were removed at the owner's request (2026-12-15): money in is recorded as a
+  // receipt against the client (held as an advance until something is billed).
+  test('client → receipt held as advance → receivables and dashboard', async ({ page }) => {
     const name = `E2E Client ${Date.now()}`;
     await signIn(page);
 
@@ -30,34 +32,17 @@ test.describe('income workflow', () => {
     await page.getByLabel(/Client \/ business name/).fill(name);
     await page.getByRole('button', { name: 'Create client' }).click();
     await expect(page.getByRole('heading', { name })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'New invoice' })).toHaveCount(0);
 
-    // Invoice with live totals
-    await page.getByRole('link', { name: 'New invoice' }).click();
-    await page.getByLabel('Line 1 description').fill('Website redesign');
-    await page.getByLabel('Line 1 business line').selectOption({ label: 'Website services' });
-    await page.getByLabel('Line 1 quantity').fill('2');
-    await page.getByLabel('Line 1 price').fill('12500');
-    await page.getByLabel('Line 1 discount').fill('5000');
-    await expect(page.getByText('₹20,000.00').first()).toBeVisible();
-    await page.getByRole('button', { name: 'Issue invoice' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Issue invoice' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      /^Invoice INV\/\d{2}-\d{2}\/\d{5}$/,
-    );
-
-    // Partial receipt from the invoice
-    await page.getByRole('link', { name: 'Record receipt' }).click();
-    await expect(page.getByLabel('Amount (₹)')).toHaveValue('20000.00');
+    // Receipt with nothing to allocate: held as a customer advance
+    await page.goto('/finance/payments/new');
+    await page.getByRole('button', { name: 'Money in (client)' }).click();
+    await page.getByLabel('Find client').fill(name);
+    await page.getByLabel('Client', { exact: true }).selectOption({ label: name });
     await page.getByLabel('Amount (₹)').fill('8000');
-    await page.getByRole('button', { name: 'Oldest first' }).click();
     await expect(page.getByText('Held as customer advance')).toBeVisible();
     await page.getByRole('button', { name: 'Record receipt' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Receipt RCT\//);
-
-    // Invoice now part paid
-    await page.getByRole('link', { name: /^INV\// }).click();
-    await expect(page.getByText('Part paid')).toBeVisible();
-    await expect(page.getByText('₹12,000.00').first()).toBeVisible();
 
     // Receivables reconcile and include the client
     await page
