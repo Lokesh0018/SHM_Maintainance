@@ -57,7 +57,7 @@ test.describe('income workflow', () => {
       .getByRole('navigation', { name: 'Main' })
       .getByRole('link', { name: 'Dashboard' })
       .click();
-    await expect(page.getByText('Recognised revenue', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Revenue mix' })).toBeVisible();
     await expect(page.getByText('Revenue vs expenses')).toBeVisible();
   });
 });

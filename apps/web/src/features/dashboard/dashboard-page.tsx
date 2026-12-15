@@ -1,29 +1,45 @@
 import {
   AGEING_BUCKETS,
   AGEING_LABELS,
+  ASSET_TYPE_LABELS,
   PERMISSIONS,
+  type AssetType,
   type BucketAmounts,
   type DashboardDto,
+  type ExpiringReportDto,
   type SystemStatus,
 } from '@businessos/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
+  ArrowDownLeft,
   ArrowRight,
+  ArrowUpRight,
+  BarChart3,
   CheckCircle2,
   CircleAlert,
+  Globe,
+  HardDrive,
+  Landmark,
+  Lock,
+  ReceiptText,
   Server,
   ShieldCheck,
   Table2,
-  BarChart3,
+  TrendingDown,
+  TrendingUp,
+  Wallet,
+  type LucideIcon,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
+  PolarAngleAxis,
+  RadialBar,
+  RadialBarChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -31,8 +47,6 @@ import {
 } from 'recharts';
 import { Link, useSearchParams } from 'react-router';
 import { hasPermission, useCurrentUser } from '@/app/auth';
-import { BarList } from '@/components/finance/bar-list';
-import { KpiTile } from '@/components/finance/kpi-tile';
 import {
   PeriodPicker,
   PERIOD_PRESETS,
@@ -40,15 +54,15 @@ import {
   type PeriodPreset,
 } from '@/components/finance/period-picker';
 import { Money } from '@/components/finance/money';
-import { PageHeader } from '@/components/page-header';
 import { ErrorState } from '@/components/states';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api, toQueryString } from '@/lib/api';
 import { formatDate, formatDuration, formatINR } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { sourceLabel } from '@/features/finance/journal-status';
+import { ExpiryBadge } from '@/features/infrastructure/common';
 
 function greeting(): string {
   const hour = Number(
@@ -63,271 +77,225 @@ function greeting(): string {
   return 'Good evening';
 }
 
+const longDate = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
 export function DashboardPage() {
   const user = useCurrentUser();
   const firstName = user.name.split(' ')[0] ?? user.name;
   const canSeeFinance = hasPermission(user, PERMISSIONS.REPORTS_READ);
+  const title = `${greeting()}, ${firstName}`;
   return (
-    <>
-      {canSeeFinance ? (
-        <FinancialDashboard title={`${greeting()}, ${firstName}`} />
-      ) : (
-        <PageHeader title={`${greeting()}, ${firstName}`} />
-      )}
-      <h2 className="mb-3 mt-8 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-        System and security
-      </h2>
-      <div className="grid gap-4 lg:grid-cols-2">
+    <div className="flex flex-col gap-5">
+      {canSeeFinance ? <FinancialDashboard title={title} /> : <Heading title={title} />}
+      <section aria-label="System and security" className="grid gap-5 lg:grid-cols-2">
         <SecurityCard />
         {hasPermission(user, PERMISSIONS.SYSTEM_STATUS_READ) && <SystemCard />}
-      </div>
-    </>
-  );
-}
-
-// ── Financial dashboard ───────────────────────────────────────────────────
-
-const compact = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 });
-const axisTick = { fill: 'var(--muted-foreground)', fontSize: 12 };
-
-function FinancialDashboard({ title }: { title: string }) {
-  const [params, setParams] = useSearchParams();
-  const presetParam = params.get('period') as PeriodPreset | null;
-  const preset: PeriodPreset =
-    presetParam && (PERIOD_PRESETS as readonly string[]).includes(presetParam) ? presetParam : 'fy';
-  const range =
-    preset === 'custom'
-      ? {
-          from: params.get('from') ?? presetRange('month').from,
-          to: params.get('to') ?? presetRange('month').to,
-        }
-      : presetRange(preset);
-
-  const q = useQuery({
-    queryKey: ['dashboard', range.from, range.to],
-    queryFn: () => api.get<DashboardDto>(`/dashboard/overview${toQueryString({ ...range })}`),
-    placeholderData: keepPreviousData,
-  });
-
-  return (
-    <>
-      <PageHeader
-        title={title}
-        description={`Figures from posted ledger entries, ${formatDate(range.from)} – ${formatDate(range.to)}.`}
-        actions={
-          <PeriodPicker
-            preset={preset}
-            range={range}
-            onChange={(p, r) =>
-              setParams(p === 'custom' ? { period: p, from: r.from, to: r.to } : { period: p }, {
-                replace: true,
-              })
-            }
-          />
-        }
-      />
-      {q.isPending ? (
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: 8 }, (_, i) => (
-              <Skeleton key={i} className="h-24" />
-            ))}
-          </div>
-          <Skeleton className="h-80" />
-        </div>
-      ) : q.isError ? (
-        <Card>
-          <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-        </Card>
-      ) : (
-        <div className={q.isPlaceholderData ? 'opacity-60 transition-opacity' : undefined}>
-          <DashboardBody d={q.data} />
-        </div>
-      )}
-    </>
-  );
-}
-
-function DashboardBody({ d }: { d: DashboardDto }) {
-  const k = d.kpis;
-  return (
-    <div className="flex flex-col gap-4">
-      <section aria-label="Cash" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiTile
-          label="Cash received"
-          value={k.cashReceived}
-          hint="Customer receipts into bank and cash"
-        />
-        <KpiTile label="Cash paid" value={k.cashPaid} hint="Vendor payments out of bank and cash" />
-        <KpiTile
-          label="Net cash movement"
-          value={k.netCashMovement}
-          tone="positive"
-          hint="Received − paid (transfers excluded)"
-        />
-        <KpiTile
-          label="Cash & bank balance"
-          value={k.cashBalance}
-          hint={`As of ${formatDate(d.to)}`}
-        />
       </section>
-      <section aria-label="Accrual" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiTile label="Recognised revenue" value={k.revenue} hint="Accrual basis (invoiced)" />
-        <KpiTile label="Recognised expenses" value={k.expenses} hint="Accrual basis (billed)" />
-        <KpiTile
-          label="Net profit / loss"
-          value={k.netProfit}
-          tone="positive"
-          hint="Revenue − expenses"
-        />
-        <KpiTile
-          label="Receivables"
-          value={k.receivables}
-          hint={
-            k.overdueReceivables === '0.00' ? (
-              'Nothing overdue'
-            ) : (
-              <span className="text-danger">{formatINR(k.overdueReceivables)} overdue</span>
-            )
-          }
-        />
-      </section>
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        <MonthlyChart d={d} />
-        <CashTrendChart d={d} />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel
-          title="Revenue by business line"
-          description="Recognised revenue in the period"
-          link={{ to: '/finance/profit-loss', label: 'Profit & loss' }}
-        >
-          <BarList items={d.revenueByVertical.map((v) => ({ label: v.name, value: v.amount }))} />
-        </Panel>
-        <Panel
-          title="Expenses by category"
-          description="Largest expense accounts in the period"
-          link={{ to: '/finance/profit-loss', label: 'Profit & loss' }}
-        >
-          <BarList
-            items={d.expensesByAccount.map((v) => ({ label: v.name, value: v.amount }))}
-            color="var(--chart-1)"
-          />
-        </Panel>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel
-          title="Receivables ageing"
-          description={`Owed by clients, as of ${formatDate(d.to)}`}
-          link={{ to: '/finance/receivables', label: 'Details' }}
-        >
-          <AgeingBars buckets={d.receivablesAgeing} />
-        </Panel>
-        <Panel
-          title="Payables ageing"
-          description={`Owed to vendors, as of ${formatDate(d.to)}`}
-          link={{ to: '/finance/payables', label: 'Details' }}
-        >
-          <AgeingBars buckets={d.payablesAgeing} />
-        </Panel>
-      </div>
-
-      <Panel
-        title="Recently posted"
-        description="Latest ledger entries"
-        link={{ to: '/finance/journals', label: 'All journals' }}
-      >
-        {d.recent.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">Nothing posted yet.</p>
-        ) : (
-          <ul className="-mx-1 divide-y">
-            {d.recent.map((r) => (
-              <li key={r.entryId}>
-                <Link
-                  to={`/finance/journals/${r.entryId}`}
-                  className="flex items-center gap-3 rounded-md px-1 py-2.5 hover:bg-surface"
-                >
-                  <span className="num w-24 shrink-0 text-xs text-muted-foreground">
-                    {formatDate(r.entryDate)}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm">{r.description}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      <span className="font-mono">{r.entryNumber}</span> ·{' '}
-                      {sourceLabel(r.sourceType)}
-                    </span>
-                  </span>
-                  <Money value={r.amount} className="text-sm font-medium" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
     </div>
   );
 }
 
-function Panel({
-  title,
-  description,
-  link,
-  children,
-  action,
-}: {
-  title: string;
-  description?: string;
-  link?: { to: string; label: string };
-  children: ReactNode;
-  action?: ReactNode;
-}) {
+function Heading({ title, actions }: { title: string; actions?: ReactNode }) {
   return (
-    <Card>
-      <CardHeader className="items-center">
-        <div>
-          <CardTitle>{title}</CardTitle>
-          {description && <CardDescription>{description}</CardDescription>}
-        </div>
-        <div className="flex items-center gap-1">
-          {action}
-          {link && (
-            <Button asChild variant="ghost" size="sm">
-              <Link to={link.to}>
-                {link.label} <ArrowRight aria-hidden />
-              </Link>
-            </Button>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
+    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{longDate.format(new Date())}</p>
+      </div>
+      {actions}
+    </header>
   );
 }
 
-function AgeingBars({ buckets }: { buckets: BucketAmounts }) {
-  if (buckets.total === '0.00')
-    return <p className="py-6 text-center text-sm text-muted-foreground">Nothing outstanding.</p>;
+// ── Building blocks ─────────────────────────────────────────────────────────
+
+/** Dashboard card: large radius, white surface, soft shadow (reference style). */
+function Tile({
+  title,
+  description,
+  link,
+  action,
+  className,
+  children,
+}: {
+  title?: string;
+  description?: string;
+  link?: { to: string; label: string };
+  action?: ReactNode;
+  className?: string | undefined;
+  children: ReactNode;
+}) {
   return (
-    <>
-      <BarList
-        items={AGEING_BUCKETS.map((b) => ({ label: AGEING_LABELS[b], value: buckets[b] }))}
-      />
-      <p className="mt-3 flex justify-between border-t pt-2.5 text-sm font-semibold">
-        <span>Total outstanding</span>
-        <Money value={buckets.total} dashZero={false} />
-      </p>
-    </>
+    <section
+      className={cn(
+        'flex min-w-0 flex-col rounded-2xl border border-border/70 bg-surface-raised p-5 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_8px_24px_-12px_rgb(15_23_42/0.10)]',
+        className,
+      )}
+    >
+      {(title ?? action ?? link) && (
+        <header className="mb-4 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            {title && <h2 className="text-base font-semibold text-foreground">{title}</h2>}
+            {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {action}
+            {link && (
+              <Button asChild variant="ghost" size="sm" className="cursor-pointer">
+                <Link to={link.to}>
+                  {link.label} <ArrowRight aria-hidden />
+                </Link>
+              </Button>
+            )}
+          </div>
+        </header>
+      )}
+      {children}
+    </section>
   );
 }
+
+/** Percentage change between the last two months of the series (null when not meaningful). */
+function monthChange(values: number[]): number | null {
+  if (values.length < 2) return null;
+  const prev = values[values.length - 2] ?? 0;
+  const curr = values[values.length - 1] ?? 0;
+  if (prev === 0) return null;
+  return ((curr - prev) / Math.abs(prev)) * 100;
+}
+
+/** Change chip: arrow + sign + text, colour reinforces but never carries the meaning alone. */
+function ChangeChip({
+  change,
+  goodWhenUp = true,
+  onDark = false,
+}: {
+  change: number | null;
+  goodWhenUp?: boolean | undefined;
+  onDark?: boolean;
+}) {
+  if (change === null) return null;
+  const up = change >= 0;
+  const good = up === goodWhenUp;
+  const Icon = up ? TrendingUp : TrendingDown;
+  return (
+    <span
+      className={cn(
+        'num inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold',
+        onDark
+          ? 'bg-white/20 text-white'
+          : good
+            ? 'bg-success-soft text-success'
+            : 'bg-danger-soft text-danger',
+      )}
+      title="Change from the previous month"
+    >
+      <Icon className="size-3" aria-hidden />
+      {up ? '+' : ''}
+      {change.toFixed(1)}%<span className="sr-only"> from the previous month</span>
+    </span>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  caption,
+  icon: Icon,
+  change,
+  goodWhenUp,
+  hero = false,
+}: {
+  label: string;
+  value: string;
+  caption: ReactNode;
+  icon: LucideIcon;
+  change?: number | null;
+  goodWhenUp?: boolean | undefined;
+  hero?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        'flex min-h-[168px] flex-col justify-between rounded-2xl p-5',
+        hero
+          ? 'bg-[linear-gradient(135deg,var(--primary)_0%,#174f9e_55%,var(--navy)_120%)] text-white shadow-[0_12px_32px_-12px_rgb(27_111_209/0.55)]'
+          : 'border border-border/70 bg-surface-raised shadow-[0_1px_2px_rgb(15_23_42/0.04),0_8px_24px_-12px_rgb(15_23_42/0.10)]',
+      )}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <span
+          className={cn(
+            'grid size-11 place-items-center rounded-xl',
+            hero ? 'bg-white text-primary' : 'bg-primary-soft text-primary',
+          )}
+          aria-hidden
+        >
+          <Icon className="size-5" />
+        </span>
+        <ChangeChip change={change ?? null} goodWhenUp={goodWhenUp} onDark={hero} />
+      </div>
+      <div className="mt-4">
+        <p className={cn('text-sm font-medium', hero ? 'text-white/85' : 'text-muted-foreground')}>
+          {label}
+        </p>
+        <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <p className="num text-[26px] font-bold leading-tight tracking-tight">
+            {formatINR(value)}
+          </p>
+          <p className={cn('text-xs', hero ? 'text-white/75' : 'text-muted-foreground')}>
+            {caption}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MiniStat({
+  label,
+  value,
+  icon: Icon,
+  hint,
+}: {
+  label: string;
+  value: string;
+  icon: LucideIcon;
+  hint?: ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl bg-surface px-3.5 py-3">
+      <span
+        className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-raised text-primary shadow-xs"
+        aria-hidden
+      >
+        <Icon className="size-4" />
+      </span>
+      <div className="min-w-0">
+        <p className="truncate text-xs text-muted-foreground">{label}</p>
+        <p className="num text-sm font-semibold">{formatINR(value)}</p>
+        {hint && <p className="truncate text-[11px]">{hint}</p>}
+      </div>
+    </div>
+  );
+}
+
+const compact = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 });
+const axisTick = { fill: 'var(--muted-foreground)', fontSize: 12 };
+const SLATE = '#cbd5e1';
 
 interface TooltipPayload {
   name?: string;
   value?: number;
   color?: string;
 }
+/** Dark tooltip, as in the reference. */
 function ChartTooltip({
   active,
   payload,
@@ -339,16 +307,25 @@ function ChartTooltip({
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-md border bg-surface-raised px-3 py-2 text-xs shadow-lg">
-      <p className="mb-1 font-semibold">{label}</p>
+    <div className="rounded-xl bg-navy px-3.5 py-2.5 text-xs text-white shadow-xl">
+      <p className="mb-1.5 font-semibold text-white/80">{label}</p>
       {payload.map((p) => (
-        <p key={p.name} className="flex items-center gap-2">
-          <span className="size-2.5 rounded-sm" style={{ background: p.color }} aria-hidden />
-          <span className="text-muted-foreground">{p.name}</span>
-          <span className="num ml-auto pl-4 font-medium">{formatINR(String(p.value ?? 0))}</span>
+        <p key={p.name} className="flex items-center gap-2 py-0.5">
+          <span className="size-2.5 rounded-full" style={{ background: p.color }} aria-hidden />
+          <span className="num font-semibold">{formatINR(String(p.value ?? 0))}</span>
+          <span className="text-white/70">{p.name}</span>
         </p>
       ))}
     </div>
+  );
+}
+
+function LegendDot({ color, label }: { color: string; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+      <span className="size-2.5 rounded-full" style={{ background: color }} aria-hidden />
+      {label}
+    </span>
   );
 }
 
@@ -358,6 +335,7 @@ function useTableToggle() {
     <Button
       variant="ghost"
       size="icon-sm"
+      className="cursor-pointer"
       aria-pressed={table}
       aria-label={table ? 'Show chart' : 'Show as table'}
       onClick={() => setTable((t) => !t)}
@@ -407,15 +385,259 @@ function MonthTable({
   );
 }
 
-function MonthlyChart({ d }: { d: DashboardDto }) {
+// ── Financial dashboard ─────────────────────────────────────────────────────
+
+function FinancialDashboard({ title }: { title: string }) {
+  const user = useCurrentUser();
+  const [params, setParams] = useSearchParams();
+  const presetParam = params.get('period') as PeriodPreset | null;
+  const preset: PeriodPreset =
+    presetParam && (PERIOD_PRESETS as readonly string[]).includes(presetParam) ? presetParam : 'fy';
+  const range =
+    preset === 'custom'
+      ? {
+          from: params.get('from') ?? presetRange('month').from,
+          to: params.get('to') ?? presetRange('month').to,
+        }
+      : presetRange(preset);
+
+  const q = useQuery({
+    queryKey: ['dashboard', range.from, range.to],
+    queryFn: () => api.get<DashboardDto>(`/dashboard/overview${toQueryString({ ...range })}`),
+    placeholderData: keepPreviousData,
+  });
+
+  return (
+    <>
+      <Heading
+        title={title}
+        actions={
+          <PeriodPicker
+            preset={preset}
+            range={range}
+            onChange={(p, r) =>
+              setParams(p === 'custom' ? { period: p, from: r.from, to: r.to } : { period: p }, {
+                replace: true,
+              })
+            }
+          />
+        }
+      />
+      <p className="-mt-3 text-xs text-muted-foreground">
+        Figures from posted ledger entries, {formatDate(range.from)} – {formatDate(range.to)}.
+      </p>
+      {q.isPending ? (
+        <div className="grid gap-5 xl:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 xl:col-span-2">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="h-[168px] rounded-2xl" />
+            ))}
+          </div>
+          <Skeleton className="h-[356px] rounded-2xl" />
+          <Skeleton className="h-96 rounded-2xl xl:col-span-2" />
+          <Skeleton className="h-96 rounded-2xl" />
+        </div>
+      ) : q.isError ? (
+        <Tile>
+          <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+        </Tile>
+      ) : (
+        <div className={q.isPlaceholderData ? 'opacity-60 transition-opacity' : undefined}>
+          <DashboardBody d={q.data} showRenewals={hasPermission(user, PERMISSIONS.INFRA_READ)} />
+        </div>
+      )}
+    </>
+  );
+}
+
+function DashboardBody({ d, showRenewals }: { d: DashboardDto; showRenewals: boolean }) {
+  const k = d.kpis;
+  const series = (key: 'revenue' | 'expenses' | 'cashIn' | 'cashOut') =>
+    d.monthly.map((m) => Number(m[key]));
+  const profitSeries = d.monthly.map((m) => Number(m.revenue) - Number(m.expenses));
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="grid gap-5 xl:grid-cols-3">
+        <section aria-label="Key figures" className="grid gap-5 sm:grid-cols-2 xl:col-span-2">
+          <StatCard
+            hero
+            label="Cash & bank balance"
+            value={k.cashBalance}
+            caption={`As of ${formatDate(d.to)}`}
+            icon={Landmark}
+            change={monthChange(series('cashIn').map((v, i) => v - (series('cashOut')[i] ?? 0)))}
+          />
+          <StatCard
+            label="Revenue"
+            value={k.revenue}
+            caption="Recognised in the period"
+            icon={TrendingUp}
+            change={monthChange(series('revenue'))}
+          />
+          <StatCard
+            label="Expenses"
+            value={k.expenses}
+            caption="Recognised in the period"
+            icon={ReceiptText}
+            change={monthChange(series('expenses'))}
+            goodWhenUp={false}
+          />
+          <StatCard
+            label={Number(k.netProfit) < 0 ? 'Net loss' : 'Net profit'}
+            value={k.netProfit}
+            caption="Revenue − expenses"
+            icon={Wallet}
+            change={monthChange(profitSeries)}
+          />
+        </section>
+        <RevenueMix d={d} />
+      </div>
+
+      <section
+        aria-label="Cash and balances"
+        className="grid gap-3 rounded-2xl border border-border/70 bg-surface-raised p-3 shadow-xs sm:grid-cols-2 xl:grid-cols-4"
+      >
+        <MiniStat label="Cash received" value={k.cashReceived} icon={ArrowDownLeft} />
+        <MiniStat label="Cash paid" value={k.cashPaid} icon={ArrowUpRight} />
+        <MiniStat
+          label="Receivables"
+          value={k.receivables}
+          icon={ReceiptText}
+          hint={
+            k.overdueReceivables === '0.00' ? (
+              <span className="text-success">Nothing overdue</span>
+            ) : (
+              <span className="text-danger">{formatINR(k.overdueReceivables)} overdue</span>
+            )
+          }
+        />
+        <MiniStat label="Payables" value={k.payables} icon={Wallet} />
+      </section>
+
+      <div className="grid gap-5 xl:grid-cols-3">
+        <MonthlyChart d={d} className="xl:col-span-2" />
+        {showRenewals ? <UpcomingRenewals /> : <AgeingCard d={d} />}
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-3">
+        <CashTrendChart d={d} className="xl:col-span-2" />
+        {showRenewals ? <AgeingCard d={d} /> : <ExpensesCard d={d} />}
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-3">
+        <RecentCard d={d} className="xl:col-span-2" />
+        {showRenewals && <ExpensesCard d={d} />}
+      </div>
+    </div>
+  );
+}
+
+// ── Revenue mix (concentric rings) ───────────────────────────────────────────
+
+const RING_COLORS = ['var(--primary)', 'var(--navy)', '#ef4444', '#94a3b8'];
+
+function RevenueMix({ d }: { d: DashboardDto }) {
+  const lines = [...d.revenueByVertical]
+    .filter((v) => Number(v.amount) > 0)
+    .sort((a, b) => Number(b.amount) - Number(a.amount));
+  const top = lines.slice(0, 3);
+  const rest = lines.slice(3).reduce((s, v) => s + Number(v.amount), 0);
+  const items = [
+    ...top.map((v) => ({ name: v.name, amount: Number(v.amount) })),
+    ...(rest > 0 ? [{ name: 'Other', amount: rest }] : []),
+  ];
+  const total = items.reduce((s, v) => s + v.amount, 0);
+  // Outer ring = largest line; recharts draws data[0] innermost, so reverse.
+  const rings = items
+    .map((v, i) => ({ ...v, share: total ? (v.amount / total) * 100 : 0, fill: RING_COLORS[i] }))
+    .reverse();
+  return (
+    <Tile
+      title="Revenue mix"
+      description="Recognised revenue by business line"
+      link={{ to: '/finance/profit-loss', label: 'P&L' }}
+    >
+      {items.length === 0 ? (
+        <p className="grid flex-1 place-items-center py-10 text-center text-sm text-muted-foreground">
+          No revenue recognised in this period.
+        </p>
+      ) : (
+        <>
+          <div className="relative flex items-center gap-4">
+            <div
+              className="size-40 shrink-0"
+              role="img"
+              aria-label={`Revenue share by business line: ${items
+                .map((v) => `${v.name} ${((v.amount / total) * 100).toFixed(0)}%`)
+                .join(', ')}`}
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <RadialBarChart
+                  data={rings}
+                  innerRadius="38%"
+                  outerRadius="100%"
+                  startAngle={90}
+                  endAngle={-270}
+                  barSize={9}
+                >
+                  <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
+                  <RadialBar
+                    dataKey="share"
+                    cornerRadius={8}
+                    background={{ fill: 'var(--muted)' }}
+                    isAnimationActive={false}
+                  />
+                </RadialBarChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">Total revenue</p>
+              <p className="num text-2xl font-bold leading-tight tracking-tight">
+                ₹{compact.format(total)}
+              </p>
+              <p className="num mt-0.5 break-all text-[11px] text-muted-foreground">
+                {formatINR(total.toFixed(2))}
+              </p>
+            </div>
+          </div>
+          <ul className="mt-4 space-y-2.5">
+            {items.map((v, i) => (
+              <li key={v.name} className="flex items-center gap-3 text-sm">
+                <span
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ background: RING_COLORS[i] }}
+                  aria-hidden
+                />
+                <span className="min-w-0 flex-1 truncate">{v.name}</span>
+                <span className="num font-semibold">{formatINR(v.amount.toFixed(2))}</span>
+                <span className="num w-12 rounded-full bg-muted py-0.5 text-center text-xs font-semibold text-muted-foreground">
+                  {((v.amount / total) * 100).toFixed(0)}%
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Tile>
+  );
+}
+
+// ── Charts ──────────────────────────────────────────────────────────────────
+
+function MonthlyChart({ d, className }: { d: DashboardDto; className?: string }) {
   const { table, toggle } = useTableToggle();
   const data = d.monthly.map((m) => ({
     label: m.label,
-    Revenue: Number(m.revenue),
     Expenses: Number(m.expenses),
+    Revenue: Number(m.revenue),
   }));
   return (
-    <Panel title="Revenue vs expenses" description="Recognised per month (accrual)" action={toggle}>
+    <Tile
+      className={className}
+      title="Revenue vs expenses"
+      description="Recognised per month (accrual)"
+      action={toggle}
+    >
       {table ? (
         <MonthTable
           d={d}
@@ -425,45 +647,58 @@ function MonthlyChart({ d }: { d: DashboardDto }) {
           ]}
         />
       ) : (
-        <div
-          className="h-72"
-          role="img"
-          aria-label="Monthly revenue and expenses bar chart. Use the table button for exact values."
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={data}
-              barGap={2}
-              barCategoryGap="25%"
-              margin={{ top: 8, right: 4, left: 4, bottom: 0 }}
-            >
-              <CartesianGrid vertical={false} stroke="var(--border)" />
-              <XAxis
-                dataKey="label"
-                tickLine={false}
-                axisLine={{ stroke: 'var(--border)' }}
-                tick={axisTick}
-              />
-              <YAxis
-                tickLine={false}
-                axisLine={false}
-                tick={axisTick}
-                width={56}
-                tickFormatter={(v: number) => `₹${compact.format(v)}`}
-              />
-              <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--muted)', opacity: 0.6 }} />
-              <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="Revenue" fill="var(--chart-1)" radius={[4, 4, 0, 0]} maxBarSize={28} />
-              <Bar dataKey="Expenses" fill="var(--chart-2)" radius={[4, 4, 0, 0]} maxBarSize={28} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        <>
+          <div className="mb-2 flex gap-4">
+            <LegendDot color={SLATE} label="Expenses" />
+            <LegendDot color="var(--primary)" label="Revenue" />
+          </div>
+          <div
+            className="h-72"
+            role="img"
+            aria-label="Monthly revenue and expenses bar chart. Use the table button for exact values."
+          >
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={data}
+                barGap={6}
+                barCategoryGap="28%"
+                margin={{ top: 8, right: 4, left: 0, bottom: 0 }}
+              >
+                <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={axisTick} />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  tick={axisTick}
+                  width={52}
+                  tickFormatter={(v: number) => `₹${compact.format(v)}`}
+                />
+                <Tooltip
+                  content={<ChartTooltip />}
+                  cursor={{ fill: 'var(--muted)', opacity: 0.5, radius: 10 }}
+                />
+                <Bar
+                  dataKey="Expenses"
+                  fill={SLATE}
+                  radius={[999, 999, 999, 999]}
+                  maxBarSize={18}
+                />
+                <Bar
+                  dataKey="Revenue"
+                  fill="var(--primary)"
+                  radius={[999, 999, 999, 999]}
+                  maxBarSize={18}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </>
       )}
-    </Panel>
+    </Tile>
   );
 }
 
-function CashTrendChart({ d }: { d: DashboardDto }) {
+function CashTrendChart({ d, className }: { d: DashboardDto; className?: string }) {
   const { table, toggle } = useTableToggle();
   const data = d.monthly.map((m) => ({
     label: m.label,
@@ -471,9 +706,10 @@ function CashTrendChart({ d }: { d: DashboardDto }) {
     'Cash out': Number(m.cashOut),
   }));
   return (
-    <Panel
-      title="Cash flow trend"
-      description="Money in and out of bank and cash, per month (transfers excluded)"
+    <Tile
+      className={className}
+      title="Cash flow"
+      description="Money in and out of bank and cash per month (transfers excluded)"
       action={toggle}
     >
       {table ? (
@@ -485,57 +721,261 @@ function CashTrendChart({ d }: { d: DashboardDto }) {
           ]}
         />
       ) : (
-        <div
-          className="h-72"
-          role="img"
-          aria-label="Monthly cash in and cash out line chart. Use the table button for exact values."
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="var(--border)" />
-              <XAxis
-                dataKey="label"
-                tickLine={false}
-                axisLine={{ stroke: 'var(--border)' }}
-                tick={axisTick}
-              />
-              <YAxis
-                tickLine={false}
-                axisLine={false}
-                tick={axisTick}
-                width={56}
-                tickFormatter={(v: number) => `₹${compact.format(v)}`}
-              />
-              <Tooltip
-                content={<ChartTooltip />}
-                cursor={{ stroke: 'var(--muted-foreground)', strokeDasharray: '3 3' }}
-              />
-              <Legend iconType="plainline" iconSize={14} wrapperStyle={{ fontSize: 12 }} />
-              <Line
-                type="monotone"
-                dataKey="Cash in"
-                stroke="var(--chart-1)"
-                strokeWidth={2}
-                dot={{ r: 4, strokeWidth: 2, fill: 'var(--surface-raised)' }}
-                activeDot={{ r: 5 }}
-              />
-              <Line
-                type="monotone"
-                dataKey="Cash out"
-                stroke="var(--chart-2)"
-                strokeWidth={2}
-                dot={{ r: 4, strokeWidth: 2, fill: 'var(--surface-raised)' }}
-                activeDot={{ r: 5 }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
+        <>
+          <div className="mb-2 flex gap-4">
+            <LegendDot color="var(--primary)" label="Cash in" />
+            <LegendDot color="var(--chart-2)" label="Cash out" />
+          </div>
+          <div
+            className="h-64"
+            role="img"
+            aria-label="Monthly cash in and cash out area chart. Use the table button for exact values."
+          >
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="dash-cash-in" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.28} />
+                    <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="dash-cash-out" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--chart-2)" stopOpacity={0.22} />
+                    <stop offset="100%" stopColor="var(--chart-2)" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={axisTick} />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  tick={axisTick}
+                  width={52}
+                  tickFormatter={(v: number) => `₹${compact.format(v)}`}
+                />
+                <Tooltip
+                  content={<ChartTooltip />}
+                  cursor={{ stroke: 'var(--muted-foreground)', strokeDasharray: '3 3' }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="Cash in"
+                  stroke="var(--primary)"
+                  strokeWidth={2.5}
+                  fill="url(#dash-cash-in)"
+                  activeDot={{ r: 5, strokeWidth: 2, stroke: 'white' }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="Cash out"
+                  stroke="var(--chart-2)"
+                  strokeWidth={2.5}
+                  fill="url(#dash-cash-out)"
+                  activeDot={{ r: 5, strokeWidth: 2, stroke: 'white' }}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </>
       )}
-    </Panel>
+    </Tile>
   );
 }
 
-// ── System and security ─────────────────────────────────────────────────
+// ── Side cards ──────────────────────────────────────────────────────────────
+
+const ASSET_ICON: Record<AssetType, LucideIcon> = {
+  DOMAIN: Globe,
+  HOSTING: HardDrive,
+  SSL: Lock,
+  SERVER: Server,
+};
+
+function UpcomingRenewals() {
+  const q = useQuery({
+    queryKey: ['infra', 'expiring', 'dashboard'],
+    queryFn: () => api.get<ExpiringReportDto>('/infrastructure/expiring?days=90'),
+  });
+  const rows = (q.data?.assets ?? []).filter((a) => a.status === 'ACTIVE').slice(0, 6);
+  return (
+    <Tile
+      title="Upcoming renewals"
+      description="Domains, hosting, SSL and servers in the next 90 days"
+      link={{ to: '/infrastructure/renewals', label: 'All' }}
+    >
+      {q.isPending ? (
+        <Skeleton className="h-56 rounded-xl" />
+      ) : q.isError ? (
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      ) : rows.length === 0 ? (
+        <div className="grid flex-1 place-items-center py-10 text-center">
+          <CheckCircle2 className="mx-auto size-8 text-success" aria-hidden />
+          <p className="mt-2 text-sm font-medium">Nothing due in the next 90 days</p>
+        </div>
+      ) : (
+        <ul className="-mx-2 flex flex-col">
+          {rows.map((a) => {
+            const Icon = ASSET_ICON[a.type];
+            return (
+              <li key={`${a.type}-${a.id}`}>
+                <Link
+                  to={
+                    a.website
+                      ? `/infrastructure/websites/${a.website.id}`
+                      : '/infrastructure/renewals'
+                  }
+                  className="flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2.5 transition-colors duration-200 hover:bg-surface"
+                >
+                  <span
+                    className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"
+                    aria-hidden
+                  >
+                    <Icon className="size-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{a.name}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {ASSET_TYPE_LABELS[a.type]}
+                      {a.client ? ` · ${a.client.name}` : ''} · {formatDate(a.expiresOn)}
+                    </span>
+                  </span>
+                  <ExpiryBadge daysLeft={a.daysLeft} status={a.status} />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Tile>
+  );
+}
+
+const AGEING_COLORS = ['var(--primary)', '#60a5fa', '#f59e0b', '#f97316', '#ef4444'];
+
+function AgeingCard({ d }: { d: DashboardDto }) {
+  return (
+    <Tile
+      title="Receivables ageing"
+      description={`Owed by clients, as of ${formatDate(d.to)}`}
+      link={{ to: '/finance/receivables', label: 'Details' }}
+    >
+      <AgeingBars buckets={d.receivablesAgeing} />
+    </Tile>
+  );
+}
+
+function AgeingBars({ buckets }: { buckets: BucketAmounts }) {
+  const total = Number(buckets.total);
+  if (total === 0)
+    return (
+      <div className="grid flex-1 place-items-center py-10 text-center">
+        <CheckCircle2 className="mx-auto size-8 text-success" aria-hidden />
+        <p className="mt-2 text-sm font-medium">Nothing outstanding</p>
+      </div>
+    );
+  return (
+    <>
+      <p className="num text-2xl font-bold tracking-tight">{formatINR(buckets.total)}</p>
+      <p className="text-xs text-muted-foreground">Total outstanding</p>
+      <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-muted" aria-hidden>
+        {AGEING_BUCKETS.map((b, i) => {
+          const share = (Number(buckets[b]) / total) * 100;
+          return share > 0 ? (
+            <span key={b} style={{ width: `${share}%`, background: AGEING_COLORS[i] }} />
+          ) : null;
+        })}
+      </div>
+      <ul className="mt-4 space-y-2">
+        {AGEING_BUCKETS.map((b, i) => (
+          <li key={b} className="flex items-center gap-3 text-sm">
+            <span
+              className="size-2.5 shrink-0 rounded-full"
+              style={{ background: AGEING_COLORS[i] }}
+              aria-hidden
+            />
+            <span className="flex-1 text-muted-foreground">{AGEING_LABELS[b]}</span>
+            <Money value={buckets[b]} className="font-semibold" />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function ExpensesCard({ d }: { d: DashboardDto }) {
+  const items = d.expensesByAccount.filter((v) => Number(v.amount) > 0).slice(0, 6);
+  const max = Math.max(...items.map((v) => Number(v.amount)), 0);
+  return (
+    <Tile
+      title="Top expenses"
+      description="Largest expense accounts in the period"
+      link={{ to: '/finance/profit-loss', label: 'P&L' }}
+    >
+      {items.length === 0 ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">No expenses recognised.</p>
+      ) : (
+        <ul className="space-y-3.5">
+          {items.map((v) => (
+            <li key={v.name}>
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="min-w-0 truncate">{v.name}</span>
+                <Money value={v.amount} className="font-semibold" />
+              </div>
+              <div className="mt-1.5 h-2 rounded-full bg-muted" aria-hidden>
+                <div
+                  className="h-2 rounded-full bg-[var(--chart-2)]"
+                  style={{ width: `${max ? (Number(v.amount) / max) * 100 : 0}%` }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Tile>
+  );
+}
+
+function RecentCard({ d, className }: { d: DashboardDto; className?: string }) {
+  return (
+    <Tile
+      className={className}
+      title="Recently posted"
+      description="Latest ledger entries"
+      link={{ to: '/finance/journals', label: 'All journals' }}
+    >
+      {d.recent.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">Nothing posted yet.</p>
+      ) : (
+        <ul className="-mx-2 flex flex-col">
+          {d.recent.map((r) => (
+            <li key={r.entryId}>
+              <Link
+                to={`/finance/journals/${r.entryId}`}
+                className="flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2.5 transition-colors duration-200 hover:bg-surface"
+              >
+                <span
+                  className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
+                  aria-hidden
+                >
+                  <ReceiptText className="size-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{r.description}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    <span className="font-mono">{r.entryNumber}</span> · {sourceLabel(r.sourceType)}{' '}
+                    · {formatDate(r.entryDate)}
+                  </span>
+                </span>
+                <Money value={r.amount} className="text-sm font-semibold" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Tile>
+  );
+}
+
+// ── System and security ─────────────────────────────────────────────────────
 
 function CheckRow({
   ok,
@@ -567,41 +1007,35 @@ function CheckRow({
 function SecurityCard() {
   const user = useCurrentUser();
   return (
-    <Card>
-      <CardHeader>
-        <div>
-          <CardTitle className="flex items-center gap-2">
-            <ShieldCheck className="size-4 text-primary" aria-hidden /> Account security
-          </CardTitle>
-          <CardDescription>Protects every financial record in BusinessOS.</CardDescription>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <ul className="divide-y">
-          <CheckRow
-            ok={!user.mustChangePassword}
-            label="Personal password set"
-            detail="Temporary password replaced."
-          />
-          <CheckRow
-            ok={user.mfaEnabled}
-            label="Two-step verification"
-            detail={
-              user.mfaEnabled
-                ? 'Authenticator app required at sign-in.'
-                : 'Strongly recommended for the admin account.'
-            }
-            action={
-              !user.mfaEnabled && (
-                <Button asChild size="sm" variant="secondary">
-                  <Link to="/settings/security">Set up</Link>
-                </Button>
-              )
-            }
-          />
-        </ul>
-      </CardContent>
-    </Card>
+    <Tile
+      title="Account security"
+      description="Protects every financial record in BusinessOS."
+      action={<ShieldCheck className="size-5 text-primary" aria-hidden />}
+    >
+      <ul className="divide-y">
+        <CheckRow
+          ok={!user.mustChangePassword}
+          label="Personal password set"
+          detail="Temporary password replaced."
+        />
+        <CheckRow
+          ok={user.mfaEnabled}
+          label="Two-step verification"
+          detail={
+            user.mfaEnabled
+              ? 'Authenticator app required at sign-in.'
+              : 'Strongly recommended for the admin account.'
+          }
+          action={
+            !user.mfaEnabled && (
+              <Button asChild size="sm" variant="secondary" className="cursor-pointer">
+                <Link to="/settings/security">Set up</Link>
+              </Button>
+            )
+          }
+        />
+      </ul>
+    </Tile>
   );
 }
 
@@ -612,15 +1046,11 @@ function SystemCard() {
     refetchInterval: 60_000,
   });
   return (
-    <Card>
-      <CardHeader>
-        <div>
-          <CardTitle className="flex items-center gap-2">
-            <Server className="size-4 text-primary" aria-hidden /> System status
-          </CardTitle>
-          <CardDescription>Live from the API server.</CardDescription>
-        </div>
-        {q.data && (
+    <Tile
+      title="System status"
+      description="Live from the API server."
+      action={
+        q.data && (
           <Badge tone={q.data.database.status === 'ok' ? 'success' : 'danger'}>
             {q.data.database.status === 'ok' ? (
               <CheckCircle2 aria-hidden />
@@ -629,32 +1059,29 @@ function SystemCard() {
             )}
             {q.data.database.status === 'ok' ? 'Operational' : 'Degraded'}
           </Badge>
-        )}
-      </CardHeader>
-      <CardContent>
-        {q.isPending ? (
-          <Skeleton className="h-24" />
-        ) : q.isError ? (
-          <ErrorState error={q.error} onRetry={() => void q.refetch()} />
-        ) : (
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-            <dt className="text-muted-foreground">Business date</dt>
-            <dd className="num text-right font-medium">{formatDate(q.data.businessDate)}</dd>
-            <dt className="text-muted-foreground">Financial year</dt>
-            <dd className="num text-right font-medium">FY {q.data.financialYear}</dd>
-            <dt className="text-muted-foreground">Database</dt>
-            <dd className="num text-right font-medium">
-              {q.data.database.latencyMs === null
-                ? 'Unreachable'
-                : `${q.data.database.latencyMs} ms`}
-            </dd>
-            <dt className="text-muted-foreground">API uptime · version</dt>
-            <dd className="num text-right font-medium">
-              {formatDuration(q.data.api.uptimeSeconds)} · {q.data.api.version}
-            </dd>
-          </dl>
-        )}
-      </CardContent>
-    </Card>
+        )
+      }
+    >
+      {q.isPending ? (
+        <Skeleton className="h-24 rounded-xl" />
+      ) : q.isError ? (
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      ) : (
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          <dt className="text-muted-foreground">Business date</dt>
+          <dd className="num text-right font-medium">{formatDate(q.data.businessDate)}</dd>
+          <dt className="text-muted-foreground">Financial year</dt>
+          <dd className="num text-right font-medium">FY {q.data.financialYear}</dd>
+          <dt className="text-muted-foreground">Database</dt>
+          <dd className="num text-right font-medium">
+            {q.data.database.latencyMs === null ? 'Unreachable' : `${q.data.database.latencyMs} ms`}
+          </dd>
+          <dt className="text-muted-foreground">API uptime · version</dt>
+          <dd className="num text-right font-medium">
+            {formatDuration(q.data.api.uptimeSeconds)} · {q.data.api.version}
+          </dd>
+        </dl>
+      )}
+    </Tile>
   );
 }
