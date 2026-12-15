@@ -8,13 +8,14 @@ describe('password policy', () => {
     expect(checkPasswordPolicy('a-long-enough-passphrase')).toHaveLength(0);
   });
 
-  it('rejects common and repeated passwords', () => {
-    expect(checkPasswordPolicy('Password1234')).toContain('This password is too common.');
-    expect(checkPasswordPolicy('aaaaaaaaaaaaaa')).toContain('Do not repeat a single character.');
+  it('has no rule other than length (owner decision, 2026-12-15)', () => {
+    expect(checkPasswordPolicy('Admin@123')).toHaveLength(0);
+    expect(checkPasswordPolicy('password')).toHaveLength(0);
+    expect(checkPasswordPolicy('aaaaaa')).toHaveLength(0);
   });
 
-  it('allows passwords that contain the email name (owner decision, 2026-12-15)', () => {
-    expect(checkPasswordPolicy('Admin@123')).toHaveLength(0);
+  it('caps the length at 128 characters', () => {
+    expect(checkPasswordPolicy('x'.repeat(129))).toContain('Use at most 128 characters.');
   });
 });
 

@@ -21,13 +21,6 @@ const schema = z
     for (const message of checkPasswordPolicy(v.newPassword)) {
       ctx.addIssue({ code: 'custom', path: ['newPassword'], message });
     }
-    if (v.newPassword === v.currentPassword && v.newPassword) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['newPassword'],
-        message: 'The new password must be different',
-      });
-    }
     if (v.confirmPassword !== v.newPassword) {
       ctx.addIssue({
         code: 'custom',

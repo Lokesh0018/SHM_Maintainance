@@ -1,26 +1,11 @@
 import { z } from 'zod';
 import type { Permission } from './permissions.js';
 
-// Owner decision (2026-12-15): 6, down from 12. Two-factor sign-in is strongly recommended.
+// Owner decision (2026-12-15): the only rule is a minimum of 6 characters (down from 12; the
+// common-password, repeated-character and email-name rules were removed). The maximum is a
+// technical limit on hashing work, not a strength rule. Two-factor sign-in is strongly recommended.
 export const PASSWORD_MIN_LENGTH = 6;
 export const PASSWORD_MAX_LENGTH = 128;
-
-/** Small deny-list of very common passwords; length rules carry most of the weight (NIST 800-63B). */
-const COMMON_PASSWORDS = new Set([
-  'password1234',
-  'password12345',
-  'passwordpassword',
-  '123456789012',
-  'qwertyuiop12',
-  'qwerty123456',
-  'administrator',
-  'admin@123456',
-  'iloveyou1234',
-  'welcome12345',
-  'letmein12345',
-  'changeme1234',
-  'businessos123',
-]);
 
 /** Returns a list of human-readable problems; empty means acceptable. */
 export function checkPasswordPolicy(password: string): string[] {
@@ -31,9 +16,6 @@ export function checkPasswordPolicy(password: string): string[] {
   if (password.length > PASSWORD_MAX_LENGTH) {
     problems.push(`Use at most ${PASSWORD_MAX_LENGTH} characters.`);
   }
-  const lower = password.toLowerCase();
-  if (COMMON_PASSWORDS.has(lower)) problems.push('This password is too common.');
-  if (/^(.)\1+$/.test(password)) problems.push('Do not repeat a single character.');
   return problems;
 }
 
@@ -65,18 +47,13 @@ export const mfaVerifyRequestSchema = z.union([
 ]);
 export type MfaVerifyRequest = z.infer<typeof mfaVerifyRequestSchema>;
 
-export const changePasswordRequestSchema = z
-  .object({
-    currentPassword: z
-      .string()
-      .min(1, { error: 'Enter your current password' })
-      .max(PASSWORD_MAX_LENGTH),
-    newPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),
-  })
-  .refine((v) => v.currentPassword !== v.newPassword, {
-    error: 'The new password must be different',
-    path: ['newPassword'],
-  });
+export const changePasswordRequestSchema = z.object({
+  currentPassword: z
+    .string()
+    .min(1, { error: 'Enter your current password' })
+    .max(PASSWORD_MAX_LENGTH),
+  newPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+});
 export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
 
 export const mfaEnableRequestSchema = z.object({ code: totpCodeSchema });
