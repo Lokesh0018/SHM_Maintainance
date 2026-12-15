@@ -53,7 +53,7 @@ Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLA
   - nightly backup cron job;
   - DEPLOYMENT.md §10 and RUNBOOKS R4 cover shared hosting.
 - **Idle stop:** Hostinger stops a Node.js app after 5 minutes without requests, which would also stop the in-process background jobs. A keep-alive cron job calls `/api/v1/health` every 4 minutes.
-- **Admin account:** at the owner's request, the sign-in email was changed to `admin@shmtechnologies.com`, with an audit record. At the owner's explicit request the password was set to one below the policy, for this account only, with an audit record. The owner then lowered the minimum password length from 12 to 6 (SECURITY.md). Two-factor sign-in is strongly recommended.
+- **Admin account:** at the owner's request, the sign-in email was changed to `admin@shmtechnologies.com`, with an audit record. At the owner's explicit request the password was set to one below the policy, for this account only, with an audit record. The owner then lowered the minimum password length from 12 to 6 and removed the email-name rule (SECURITY.md). Two-factor sign-in is strongly recommended.
 
 ### Delivered
 

@@ -13,10 +13,8 @@ describe('password policy', () => {
     expect(checkPasswordPolicy('aaaaaaaaaaaaaa')).toContain('Do not repeat a single character.');
   });
 
-  it('rejects passwords containing the email name', () => {
-    expect(checkPasswordPolicy('admin.lokesh.2026!', { email: 'lokesh@example.com' })).toContain(
-      'Do not include your email name in the password.',
-    );
+  it('allows passwords that contain the email name (owner decision, 2026-12-15)', () => {
+    expect(checkPasswordPolicy('Admin@123')).toHaveLength(0);
   });
 });
 

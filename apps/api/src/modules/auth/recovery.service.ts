@@ -22,7 +22,7 @@ export async function recoverAccount(db: Db, input: RecoveryInput) {
   }
   const email = input.email.trim().toLowerCase();
   if (input.temporaryPassword) {
-    const problems = checkPasswordPolicy(input.temporaryPassword, { email });
+    const problems = checkPasswordPolicy(input.temporaryPassword);
     if (problems.length > 0) throw new Error(`Temporary password: ${problems.join(' ')}`);
   }
   const passwordHash = input.temporaryPassword ? await hashPassword(input.temporaryPassword) : null;

@@ -309,7 +309,7 @@ export async function changePassword(
     );
   }
 
-  const problems = checkPasswordPolicy(input.newPassword, { email: user.email });
+  const problems = checkPasswordPolicy(input.newPassword);
   if (problems.length > 0) {
     throw Errors.validation(
       problems.map((message) => ({ path: 'newPassword', message })),

@@ -20,7 +20,6 @@ export function ForcedPasswordChangePage() {
       </p>
       <div className="mt-8">
         <ChangePasswordForm
-          email={user.email}
           submitLabel="Save and continue"
           onDone={() => {
             toast.success('Password changed');

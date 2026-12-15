@@ -157,7 +157,7 @@ async function main(): Promise<void> {
         'No users exist. Set BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_NAME and BOOTSTRAP_ADMIN_PASSWORD to create the Super Admin.',
       );
     }
-    const problems = checkPasswordPolicy(password, { email: email.data });
+    const problems = checkPasswordPolicy(password);
     if (problems.length > 0) throw new Error(`BOOTSTRAP_ADMIN_PASSWORD: ${problems.join(' ')}`);
 
     const passwordHash = await hashPassword(password);

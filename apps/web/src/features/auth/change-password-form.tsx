@@ -11,49 +11,45 @@ import { Input } from '@/components/ui/input';
 import { applyServerErrors } from '@/lib/forms';
 import { useChangePassword } from '@/app/auth';
 
-function buildSchema(email: string) {
-  return z
-    .object({
-      currentPassword: z.string().min(1, { error: 'Enter your current password' }),
-      newPassword: z.string().max(PASSWORD_MAX_LENGTH),
-      confirmPassword: z.string(),
-    })
-    .superRefine((v, ctx) => {
-      for (const message of checkPasswordPolicy(v.newPassword, { email })) {
-        ctx.addIssue({ code: 'custom', path: ['newPassword'], message });
-      }
-      if (v.newPassword === v.currentPassword && v.newPassword) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['newPassword'],
-          message: 'The new password must be different',
-        });
-      }
-      if (v.confirmPassword !== v.newPassword) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['confirmPassword'],
-          message: 'Passwords do not match',
-        });
-      }
-    });
-}
+const schema = z
+  .object({
+    currentPassword: z.string().min(1, { error: 'Enter your current password' }),
+    newPassword: z.string().max(PASSWORD_MAX_LENGTH),
+    confirmPassword: z.string(),
+  })
+  .superRefine((v, ctx) => {
+    for (const message of checkPasswordPolicy(v.newPassword)) {
+      ctx.addIssue({ code: 'custom', path: ['newPassword'], message });
+    }
+    if (v.newPassword === v.currentPassword && v.newPassword) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['newPassword'],
+        message: 'The new password must be different',
+      });
+    }
+    if (v.confirmPassword !== v.newPassword) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['confirmPassword'],
+        message: 'Passwords do not match',
+      });
+    }
+  });
 
-type Values = z.input<ReturnType<typeof buildSchema>>;
+type Values = z.input<typeof schema>;
 
 export function ChangePasswordForm({
-  email,
   onDone,
   submitLabel = 'Change password',
 }: {
-  email: string;
   onDone?: () => void;
   submitLabel?: string;
 }) {
   const change = useChangePassword();
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<Values>({
-    resolver: zodResolver(buildSchema(email)),
+    resolver: zodResolver(schema),
     defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
   });
   const { errors } = form.formState;

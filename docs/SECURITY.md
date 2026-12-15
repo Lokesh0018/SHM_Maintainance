@@ -31,7 +31,7 @@ Status: **Threat model and planned controls (Phase 0).** Each control is marked 
 
 ### 3.1 Authentication and sessions (Phase 1)
 
-- Passwords: **Argon2id** (memory ≥ 19 MiB, t ≥ 2, p = 1, following current OWASP guidance; parameters reviewed in Phase 9). Minimum length 6 (owner decision, 2026-12-15; the original design was 12). Checked against a breached/common password list; no composition rules. Because 6 characters is weak for an internet-facing system, two-factor sign-in is strongly recommended for every account.
+- Passwords: **Argon2id** (memory ≥ 19 MiB, t ≥ 2, p = 1, following current OWASP guidance; parameters reviewed in Phase 9). Minimum length 6 (owner decision, 2026-12-15; the original design was 12). Checked against a common-password list; a password may contain the email name (owner decision, 2026-12-15); no composition rules. Because 6 characters is weak for an internet-facing system, two-factor sign-in is strongly recommended for every account.
 - Bootstrap admin created by the seed script from env variables, flagged `must_change_password`.
 - Sessions: 256-bit random token in a cookie; only its **SHA-256 hash** is stored in `user_sessions`. Cookie: `HttpOnly`, `Secure` (prod), `SameSite=Lax`, `Path=/`, `__Host-` prefix in production.
 - Session rotation on login, password change and 2FA enablement; all other sessions revoked on password change.

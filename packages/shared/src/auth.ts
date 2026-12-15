@@ -22,12 +22,8 @@ const COMMON_PASSWORDS = new Set([
   'businessos123',
 ]);
 
-export interface PasswordCheckContext {
-  email?: string;
-}
-
 /** Returns a list of human-readable problems; empty means acceptable. */
-export function checkPasswordPolicy(password: string, ctx: PasswordCheckContext = {}): string[] {
+export function checkPasswordPolicy(password: string): string[] {
   const problems: string[] = [];
   if (password.length < PASSWORD_MIN_LENGTH) {
     problems.push(`Use at least ${PASSWORD_MIN_LENGTH} characters.`);
@@ -38,10 +34,6 @@ export function checkPasswordPolicy(password: string, ctx: PasswordCheckContext 
   const lower = password.toLowerCase();
   if (COMMON_PASSWORDS.has(lower)) problems.push('This password is too common.');
   if (/^(.)\1+$/.test(password)) problems.push('Do not repeat a single character.');
-  const local = ctx.email?.split('@')[0]?.toLowerCase();
-  if (local && local.length >= 4 && lower.includes(local)) {
-    problems.push('Do not include your email name in the password.');
-  }
   return problems;
 }
 

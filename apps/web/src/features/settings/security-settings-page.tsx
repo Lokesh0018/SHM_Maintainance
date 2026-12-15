@@ -36,7 +36,6 @@ import { ApiError, api, setCsrfToken } from '@/lib/api';
 import { AUTH_QUERY_KEY } from '@/lib/query-client';
 
 export function SecuritySettingsPage() {
-  const user = useCurrentUser();
   return (
     <div className="grid gap-4 xl:grid-cols-2">
       <Card>
@@ -50,7 +49,6 @@ export function SecuritySettingsPage() {
         </CardHeader>
         <CardContent>
           <ChangePasswordForm
-            email={user.email}
             onDone={() => toast.success('Password changed. Other sessions were signed out.')}
           />
         </CardContent>
