@@ -52,7 +52,8 @@ Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLA
   - the backup and restore scripts now run on shared hosting: MariaDB's `mysqldump` (no `--set-gtid-purged`), parsing the database URL without Node (not on the cron PATH), and restoring into an existing empty database (`RESTORE_EXISTING=yes`);
   - nightly backup cron job;
   - DEPLOYMENT.md §10 and RUNBOOKS R4 cover shared hosting.
-- **Admin account:** at the owner's request, the sign-in email was changed to `admin@shmtechnologies.com`, with an audit record. The owner asked for a password the policy rejects (under 12 characters, contains "admin"); the policy was kept, and the owner chooses a compliant password at the forced change.
+- **Idle stop:** Hostinger stops a Node.js app after 5 minutes without requests, which would also stop the in-process background jobs. A keep-alive cron job calls `/api/v1/health` every 4 minutes.
+- **Admin account:** at the owner's request, the sign-in email was changed to `admin@shmtechnologies.com`, with an audit record. The owner asked for a password the policy rejects (under 12 characters, contains "admin"); the policy was kept for every future change, and at the owner's explicit request that password was set for this account only, with an audit record. Two-factor sign-in is recommended.
 
 ### Delivered
 

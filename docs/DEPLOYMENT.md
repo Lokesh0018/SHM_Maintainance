@@ -169,14 +169,14 @@ BusinessOS runs as one Node.js process on Hostinger shared hosting (account `u48
 
 ### Differences from the VPS setup
 
-| Topic              | Shared hosting                                                                                                                                                                                                        |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Database           | MariaDB 12 on `127.0.0.1`. The app sets strict SQL mode, UTC and a matching collation on every connection (`apps/api/src/lib/db.ts`), so server defaults do not matter.                                               |
-| Database users     | One user for everything. Separate rows-only, migration and backup users are not available.                                                                                                                            |
-| Background jobs    | Run inside the web process. They pause if Hostinger stops the app and resume when it starts. Every job is idempotent.                                                                                                 |
-| Settings           | Set in hPanel → Node.js → Environment variables, or with the API. Saving **replaces the whole set** and restarts the app. Hostinger writes them to `~/domains/maintenance.shmtech.in/hbuilds/config/.env` (mode 600). |
-| Attachments        | `ATTACHMENTS_DIR=/home/u480710474/businessos-data/attachments`, outside the web root and the build folders, so deploys never touch it.                                                                                |
-| Code on the server | `~/domains/maintenance.shmtech.in/hbuilds/current/nodejs`, a new folder per deploy. It is not under `public_html`. Requests for source paths get the app's sign-in page.                                              |
+| Topic              | Shared hosting                                                                                                                                                                                                                                     |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Database           | MariaDB 12 on `127.0.0.1`. The app sets strict SQL mode, UTC and a matching collation on every connection (`apps/api/src/lib/db.ts`), so server defaults do not matter.                                                                            |
+| Database users     | One user for everything. Separate rows-only, migration and backup users are not available.                                                                                                                                                         |
+| Background jobs    | Run inside the web process. Hostinger stops an app after 5 minutes without requests ("lsnode: no request in 300 seconds"), so a keep-alive cron job calls `/api/v1/health` every 4 minutes (below). Every job is idempotent, so a restart is safe. |
+| Settings           | Set in hPanel → Node.js → Environment variables, or with the API. Saving **replaces the whole set** and restarts the app. Hostinger writes them to `~/domains/maintenance.shmtech.in/hbuilds/config/.env` (mode 600).                              |
+| Attachments        | `ATTACHMENTS_DIR=/home/u480710474/businessos-data/attachments`, outside the web root and the build folders, so deploys never touch it.                                                                                                             |
+| Code on the server | `~/domains/maintenance.shmtech.in/hbuilds/current/nodejs`, a new folder per deploy. It is not under `public_html`. Requests for source paths get the app's sign-in page.                                                                           |
 
 ### Production settings
 
@@ -202,6 +202,12 @@ A cron job (hPanel → Advanced → Cron Jobs) runs the backup script nightly at
 
 ```bash
 bash -c 'H=~/domains/maintenance.shmtech.in/hbuilds; API_ENV_FILE=$H/config/.env BACKUP_DIR=~/businessos-backups ATTACHMENTS_DIR=~/businessos-data/attachments bash $H/current/nodejs/scripts/backup/backup.sh 2>&1'
+```
+
+A second cron job keeps the app running so the background jobs keep their schedule:
+
+```bash
+*/4 * * * *  curl -fsS -o /dev/null --max-time 30 https://maintenance.shmtech.in/api/v1/health
 ```
 
 Hostinger runs cron commands without a shell and limits them to 255 characters, hence the `bash -c` wrapper. The script uses MariaDB's `mysqldump`, parses the database URL without Node (not on the cron `PATH`) and avoids process substitution (cron has no `/dev/fd`). Backups are kept 14 days in `~/businessos-backups`, outside the web root. The cron job's last output is in hPanel. Hostinger's own daily account backups are a second copy. **An off-site copy (D14) is still needed:** both copies sit with the same provider.
