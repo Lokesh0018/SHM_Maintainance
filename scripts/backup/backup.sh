@@ -21,7 +21,9 @@ MYSQLDUMP=${MYSQLDUMP:-mysqldump}
 
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
-mapfile -t DB < <(read_db_url)
+# A variable, not process substitution: shared-hosting cron has no /dev/fd.
+DB_LINES=$(read_db_url)
+mapfile -t DB <<<"$DB_LINES"
 DB_HOST=${DB[0]}; DB_PORT=${DB[1]}; DB_USER=${DB[2]}; DB_PASS=${DB[3]}; DB_NAME=${DB[4]}
 
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)

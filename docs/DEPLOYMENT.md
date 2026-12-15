@@ -201,9 +201,9 @@ Rollback: hPanel → Node.js → Deployments → redeploy the previous version. 
 A cron job (hPanel → Advanced → Cron Jobs) runs the backup script nightly at 02:30 server time:
 
 ```bash
-API_ENV_FILE=~/domains/maintenance.shmtech.in/hbuilds/config/.env BACKUP_DIR=~/businessos-backups ATTACHMENTS_DIR=~/businessos-data/attachments bash ~/domains/maintenance.shmtech.in/hbuilds/current/nodejs/scripts/backup/backup.sh
+bash -c 'H=~/domains/maintenance.shmtech.in/hbuilds; API_ENV_FILE=$H/config/.env BACKUP_DIR=~/businessos-backups ATTACHMENTS_DIR=~/businessos-data/attachments bash $H/current/nodejs/scripts/backup/backup.sh 2>&1'
 ```
 
-The script uses MariaDB's `mysqldump` and parses the database URL without Node, which is not on the cron `PATH`. Backups are kept 14 days in `~/businessos-backups`, outside the web root. The cron job's last output is in hPanel. Hostinger's own daily account backups are a second copy. **An off-site copy (D14) is still needed:** both copies sit with the same provider.
+Hostinger runs cron commands without a shell and limits them to 255 characters, hence the `bash -c` wrapper. The script uses MariaDB's `mysqldump`, parses the database URL without Node (not on the cron `PATH`) and avoids process substitution (cron has no `/dev/fd`). Backups are kept 14 days in `~/businessos-backups`, outside the web root. The cron job's last output is in hPanel. Hostinger's own daily account backups are a second copy. **An off-site copy (D14) is still needed:** both copies sit with the same provider.
 
 To restore on shared hosting, create an empty database in hPanel, then follow RUNBOOKS R4 with `RESTORE_EXISTING=yes`. The database user cannot create databases.

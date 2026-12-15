@@ -23,7 +23,9 @@ fi
 
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
-mapfile -t DB < <(read_db_url)
+# A variable, not process substitution: shared-hosting cron has no /dev/fd.
+DB_LINES=$(read_db_url)
+mapfile -t DB <<<"$DB_LINES"
 CNF=$(mktemp); trap 'rm -f "$CNF"' EXIT
 chmod 600 "$CNF"
 printf '[client]\nuser=%s\npassword=%s\nhost=%s\nport=%s\n' "${DB[2]}" "${DB[3]}" "${DB[0]}" "${DB[1]}" > "$CNF"
