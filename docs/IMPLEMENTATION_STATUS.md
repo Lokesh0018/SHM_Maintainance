@@ -13,7 +13,7 @@ Last updated: 2026-12-13 (Phase 8)
 | 6     | Projects, marketing, training              | ☑ Complete      | Full E2E passed 2026-12-13                           |
 | 7     | Sales, purchases, employees, subscriptions | ☑ Complete      | Full E2E passed 2026-12-13                           |
 | 8     | Reports, exports, automation               | ☑ Complete      | Gate passed 2026-12-13                               |
-| 9     | Production hardening and release           | ◐ In progress   | Hardening done · deploy waits for D13–D15            |
+| 9     | Production hardening and release           | ◐ In progress   | Live at maintenance.shmtech.in · D14, D15 open       |
 
 Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLAN.md#4-decisions-that-need-the-owner-or-accountant).
 
@@ -21,7 +21,38 @@ Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLA
 
 ## Phase 9: Production hardening and release
 
-**Status:** ◐ in progress. Everything that can be done without the production server is done and verified (2026-12-13). Deployment, staging checks and live Razorpay wait for D13 (server, domain), D14 (off-site backup target) and D15 (email provider), plus the Phase 5 test-mode run.
+**Status:** ◐ in progress. Hardening was done and verified on 2026-12-13. **Deployed to production on 2026-12-15** at https://maintenance.shmtech.in (Hostinger shared hosting, D13). Still open: D14 (off-site backup target), D15 (email provider), the Phase 5 Razorpay test-mode run, and owner sign-off.
+
+### Production deployment (2026-12-15)
+
+- **Target:** Hostinger shared hosting, chosen by the owner over a VPS. The database is MariaDB 12.3. The app was changed to run there (commit `f0def0e`):
+  - one process serves the web app and runs the background jobs (`RUN_WORKER_IN_PROCESS`, `SERVE_WEB_DIR`);
+  - every connection sets strict SQL mode, UTC and a matching collation;
+  - the Razorpay queue uses the app's clock, not the database's.
+- **Bugs found by running the suite against Hostinger's MariaDB, all fixed:**
+  - every text search failed (collation error 1267);
+  - the server's non-strict mode would have silently adjusted invalid values;
+  - the database clock is a fraction of a second behind the app's, so due webhook events were skipped.
+
+  Result: 109/110 remotely. The one failure was a 20 s transaction limit exceeded by WAN latency from the developer's machine; in production the app sits next to the database.
+
+- **Release:**
+  - production database created; 14 migrations and reference data applied from the developer's machine through a temporary remote-access rule, removed afterwards;
+  - code deployed as an archive of `main` (GitHub is not linked in hPanel yet);
+  - build on Hostinger: Node 24, pnpm, about 1 minute.
+- **Verified on the live site:**
+  - health and readiness (database reachable);
+  - HTTPS with HSTS and CSP; HTTP redirects to HTTPS;
+  - source paths return the app's page, not files; `.env` is denied (403);
+  - API docs are off; anonymous API calls get 401;
+  - the admin can sign in, and a password change is forced;
+  - background jobs ran in-process ("Job succeeded"); no errors or warnings in the runtime log.
+- **Follow-ups done:**
+  - source maps are no longer published;
+  - the backup and restore scripts now run on shared hosting: MariaDB's `mysqldump` (no `--set-gtid-purged`), parsing the database URL without Node (not on the cron PATH), and restoring into an existing empty database (`RESTORE_EXISTING=yes`);
+  - nightly backup cron job;
+  - DEPLOYMENT.md §10 and RUNBOOKS R4 cover shared hosting.
+- **Admin account:** at the owner's request, the sign-in email was changed to `admin@shmtechnologies.com`, with an audit record. The owner asked for a password the policy rejects (under 12 characters, contains "admin"); the policy was kept, and the owner chooses a compliant password at the forced change.
 
 ### Delivered
 
@@ -68,9 +99,11 @@ Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLA
 
 ### Remaining to close the Phase 9 gate
 
-- [ ] D13: production server and domain → deploy per DEPLOYMENT.md; verify headers (HSTS, CSP), TLS, health checks, logs on the real host.
+- [x] D13: deployed on Hostinger shared hosting at https://maintenance.shmtech.in (2026-12-15); headers, TLS, health checks and logs verified on the host.
+- [ ] Rotate the production database password: it passed through the Hostinger API in a chat session.
 - [x] Least-privilege MySQL users verified locally (2026-12-13).
-- [ ] D14: off-site backup target and retention → set `BACKUP_UPLOAD_CMD`; first restore drill on the server.
+- [x] Nightly on-server backup (cron, 14 days) plus Hostinger account backups.
+- [ ] D14: off-site backup target and retention → set `BACKUP_UPLOAD_CMD`; first restore drill from a production backup.
 - [ ] D15: email provider → test email and digest from the server.
 - [ ] Phase 5 Razorpay test-mode run with real test keys and the public webhook URL.
 - [ ] Owner sign-off before live payments (`RAZORPAY_LIVE_APPROVED=true`).

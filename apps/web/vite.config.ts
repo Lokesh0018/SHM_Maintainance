@@ -23,7 +23,8 @@ export default defineConfig({
     },
   },
   build: {
-    sourcemap: true,
+    // No source maps in the published build: the app's source is not served to the public.
+    sourcemap: false,
     target: 'es2022',
     rolldownOptions: {
       output: {

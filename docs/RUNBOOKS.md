@@ -60,7 +60,23 @@ Use for data loss, corruption, or undoing a bad migration.
 6. `npx prisma migrate status` must report up to date; if the backup predates a release, deploy the matching release (R6).
 7. Start services, run section 7 of DEPLOYMENT.md, and re-enter any transactions made after the backup time (from bank statements / Razorpay dashboard). Razorpay events after the backup are re-fetched by the settlement job; webhook events can be re-sent from the Razorpay dashboard.
 
-**Point-in-time:** with binary logs kept 7 days, replay to just before an incident with `mysqlbinlog --stop-datetime=… binlog.* | mysql …` after step 4. Do this only with a DBA or the developer.
+**On Hostinger shared hosting** (DEPLOYMENT.md §10):
+
+1. In hPanel, stop the Node.js app.
+2. Create a new, empty database.
+3. Download the backup folder from `~/businessos-backups` with hPanel's File Manager.
+4. Allow your IP under Remote MySQL. From your computer, with `DATABASE_URL` pointing at the new database's remote host, run:
+   ```bash
+   RESTORE_EXISTING=yes bash scripts/backup/restore.sh <folder> <new-database-name> <attachments-folder>
+   ```
+5. Run `pnpm --filter @businessos/api integrity` against the new database.
+6. Change `DATABASE_URL` in the Node.js environment variables to the new database.
+7. Upload the attachments to `~/businessos-data/attachments`.
+8. Remove the Remote MySQL rule and start the app.
+
+Hostinger's own account backups (hPanel → Backups) can also restore the whole database in one step.
+
+**Point-in-time** (VPS only; shared hosting keeps no binary logs): with binary logs kept 7 days, replay to just before an incident with `mysqlbinlog --stop-datetime=… binlog.* | mysql …` after step 4. Do this only with a DBA or the developer.
 
 ## R5. Quarterly restore drill
 

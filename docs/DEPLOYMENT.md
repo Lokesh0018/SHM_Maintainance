@@ -1,6 +1,9 @@
 # BusinessOS deployment guide
 
-Target: a single Ubuntu 24.04 VPS (D13) running MySQL 8.0, Node.js 24, Nginx and systemd. Templates are in [`deploy/`](../deploy). Replace `businessos.example.com` with the real domain.
+Two supported targets:
+
+- **Hostinger shared hosting (production today):** https://maintenance.shmtech.in. See [§10](#10-hostinger-shared-hosting-production).
+- **A VPS:** a single Ubuntu 24.04 server (D13) running MySQL 8.0, Node.js 24, Nginx and systemd, described in §1–§9. Templates are in [`deploy/`](../deploy). Replace `businessos.example.com` with the real domain.
 
 > **Before live payments:** the owner signs off the Razorpay test-mode run (Phase 5) and sets `RAZORPAY_LIVE_APPROVED=true` with live keys. Until then `RAZORPAY_MODE=test`.
 
@@ -159,3 +162,48 @@ BACKUP_UPLOAD_CMD="rclone copy --immutable"   # receives the backup folder as $1
 Off-site retention suggestion: 30 daily, 12 monthly, 7 yearly (books of account are kept for 8 years under the Companies Act). Confirm with the accountant.
 
 Restore and the quarterly restore drill: [RUNBOOKS.md](RUNBOOKS.md) R4–R5.
+
+## 10. Hostinger shared hosting (production)
+
+BusinessOS runs as one Node.js process on Hostinger shared hosting (account `u480710474`, website `maintenance.shmtech.in`). The same process serves the web app (`SERVE_WEB_DIR`) and runs the background jobs (`RUN_WORKER_IN_PROCESS`). Hostinger provides HTTPS, the HTTP→HTTPS redirect and the proxy in front of the app.
+
+### Differences from the VPS setup
+
+| Topic              | Shared hosting                                                                                                                                                                                                        |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Database           | MariaDB 12 on `127.0.0.1`. The app sets strict SQL mode, UTC and a matching collation on every connection (`apps/api/src/lib/db.ts`), so server defaults do not matter.                                               |
+| Database users     | One user for everything. Separate rows-only, migration and backup users are not available.                                                                                                                            |
+| Background jobs    | Run inside the web process. They pause if Hostinger stops the app and resume when it starts. Every job is idempotent.                                                                                                 |
+| Settings           | Set in hPanel → Node.js → Environment variables, or with the API. Saving **replaces the whole set** and restarts the app. Hostinger writes them to `~/domains/maintenance.shmtech.in/hbuilds/config/.env` (mode 600). |
+| Attachments        | `ATTACHMENTS_DIR=/home/u480710474/businessos-data/attachments`, outside the web root and the build folders, so deploys never touch it.                                                                                |
+| Code on the server | `~/domains/maintenance.shmtech.in/hbuilds/current/nodejs`, a new folder per deploy. It is not under `public_html`. Requests for source paths get the app's sign-in page.                                              |
+
+### Production settings
+
+`NODE_ENV=production`, `APP_ORIGIN=https://maintenance.shmtech.in`, `DATABASE_URL=mysql://<user>:<password>@127.0.0.1:3306/u480710474_businessos`, `CSRF_SECRET`, `DATA_ENCRYPTION_KEY`, `DATA_ENCRYPTION_KEY_VERSION=1`, `RUN_WORKER_IN_PROCESS=true`, `SERVE_WEB_DIR=apps/web/dist`, `ATTACHMENTS_DIR` (above), `TRUST_PROXY_HOPS=1`, `RAZORPAY_MODE=test`, `LOG_LEVEL=info`. Add `RAZORPAY_*` and `SMTP_*`/`EMAIL_FROM` when those are set up. Never change `DATA_ENCRYPTION_KEY` without a key rotation: stored secrets are encrypted with it.
+
+### Build settings
+
+Node.js 24, pnpm, application type Express, build script `build`, entry file `apps/api/dist/server.js`, root directory `.`.
+
+### Release
+
+1. **Migrations first**, when the release has any. In hPanel → Databases → Remote MySQL, allow your current IP for `u480710474_businessos`. Run `pnpm --filter @businessos/api db:deploy` with `DATABASE_URL` pointing at the remote host shown in hPanel (`srvNNNN.hstgr.io`), then **remove the remote access rule**. Migrations are additive, so the running version keeps working.
+2. **Deploy.** Either:
+   - Git (once GitHub is linked in hPanel → Websites → Manage → Advanced → Git): each push to `main` builds and deploys.
+   - Archive: `git archive --format=zip -o app.zip HEAD` (committed files only). Upload it to `public_html`, then start a Node.js build from the archive with the settings above. The build takes about a minute and switches over when it succeeds. A failed build leaves the previous version running.
+3. **Verify** with §7. Replace the `systemctl` rows with: hPanel → Node.js → Runtime logs shows no errors, and "Job succeeded" entries appear after the start.
+
+Rollback: hPanel → Node.js → Deployments → redeploy the previous version. Schema changes are not rolled back; they are additive by design.
+
+### Backups
+
+A cron job (hPanel → Advanced → Cron Jobs) runs the backup script nightly at 02:30 server time:
+
+```bash
+API_ENV_FILE=~/domains/maintenance.shmtech.in/hbuilds/config/.env BACKUP_DIR=~/businessos-backups ATTACHMENTS_DIR=~/businessos-data/attachments bash ~/domains/maintenance.shmtech.in/hbuilds/current/nodejs/scripts/backup/backup.sh
+```
+
+The script uses MariaDB's `mysqldump` and parses the database URL without Node, which is not on the cron `PATH`. Backups are kept 14 days in `~/businessos-backups`, outside the web root. The cron job's last output is in hPanel. Hostinger's own daily account backups are a second copy. **An off-site copy (D14) is still needed:** both copies sit with the same provider.
+
+To restore on shared hosting, create an empty database in hPanel, then follow RUNBOOKS R4 with `RESTORE_EXISTING=yes`. The database user cannot create databases.

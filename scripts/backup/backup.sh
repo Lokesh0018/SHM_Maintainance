@@ -19,15 +19,9 @@ ATTACHMENTS_DIR=${ATTACHMENTS_DIR:-$ROOT/apps/api/storage/attachments}
 RETENTION_DAYS=${RETENTION_DAYS:-14}
 MYSQLDUMP=${MYSQLDUMP:-mysqldump}
 
-# Parse DATABASE_URL without printing it.
-read_url() {
-  node --env-file="$API_ENV_FILE" -e '
-    const u = new URL(process.env.BACKUP_DATABASE_URL || process.env.DATABASE_URL);
-    const out = [u.hostname, u.port || "3306", decodeURIComponent(u.username),
-                 decodeURIComponent(u.password), u.pathname.slice(1)];
-    process.stdout.write(out.join("\n"));'
-}
-mapfile -t DB < <(read_url)
+# shellcheck source=lib.sh
+. "$(dirname "$0")/lib.sh"
+mapfile -t DB < <(read_db_url)
 DB_HOST=${DB[0]}; DB_PORT=${DB[1]}; DB_USER=${DB[2]}; DB_PASS=${DB[3]}; DB_NAME=${DB[4]}
 
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
@@ -38,8 +32,11 @@ chmod 600 "$CNF"
 printf '[client]\nuser=%s\npassword=%s\nhost=%s\nport=%s\n' "$DB_USER" "$DB_PASS" "$DB_HOST" "$DB_PORT" > "$CNF"
 
 echo "Dumping $DB_NAME ..."
+# --set-gtid-purged exists only in MySQL's mysqldump; MariaDB's (shared hosting) rejects it.
+EXTRA=()
+if "$MYSQLDUMP" --help 2>/dev/null | grep -q -- '--set-gtid-purged'; then EXTRA+=(--set-gtid-purged=OFF); fi
 "$MYSQLDUMP" --defaults-extra-file="$CNF" --single-transaction --quick --routines --triggers --events \
-  --set-gtid-purged=OFF --no-tablespaces --default-character-set=utf8mb4 "$DB_NAME" | gzip -9 > "$OUT/database.sql.gz"
+  "${EXTRA[@]}" --no-tablespaces --default-character-set=utf8mb4 "$DB_NAME" | gzip -9 > "$OUT/database.sql.gz"
 
 if [ -d "$ATTACHMENTS_DIR" ]; then
   echo "Archiving attachments ..."
