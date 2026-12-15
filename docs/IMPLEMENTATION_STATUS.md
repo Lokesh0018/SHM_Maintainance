@@ -102,7 +102,7 @@ Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLA
 - [x] D13: deployed on Hostinger shared hosting at https://maintenance.shmtech.in (2026-12-15); headers, TLS, health checks and logs verified on the host.
 - [ ] Rotate the production database password: it passed through the Hostinger API in a chat session.
 - [x] Least-privilege MySQL users verified locally (2026-12-13).
-- [x] Nightly on-server backup (cron, 14 days) plus Hostinger account backups.
+- [x] Nightly on-server backup (cron 21:30 UTC, 14 days) plus Hostinger account backups. First run verified on the server on 2026-12-15: checksum OK, 81 tables and 36 triggers in the dump.
 - [ ] D14: off-site backup target and retention → set `BACKUP_UPLOAD_CMD`; first restore drill from a production backup.
 - [ ] D15: email provider → test email and digest from the server.
 - [ ] Phase 5 Razorpay test-mode run with real test keys and the public webhook URL.

@@ -198,7 +198,7 @@ Rollback: hPanel → Node.js → Deployments → redeploy the previous version. 
 
 ### Backups
 
-A cron job (hPanel → Advanced → Cron Jobs) runs the backup script nightly at 02:30 server time:
+A cron job (hPanel → Advanced → Cron Jobs) runs the backup script nightly at 21:30 UTC (03:00 IST); the server clock is UTC:
 
 ```bash
 bash -c 'H=~/domains/maintenance.shmtech.in/hbuilds; API_ENV_FILE=$H/config/.env BACKUP_DIR=~/businessos-backups ATTACHMENTS_DIR=~/businessos-data/attachments bash $H/current/nodejs/scripts/backup/backup.sh 2>&1'
