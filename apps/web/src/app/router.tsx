@@ -295,6 +295,11 @@ export const router = createBrowserRouter([
             children: [{ index: true, element: <Navigate to="/" replace /> }, ...financeRoutes],
           },
           ...partyRoutes,
+          page('websites', 'Websites', P.INFRA_READ, () =>
+            import('@/features/websites/websites-overview-page').then(
+              (m) => m.WebsitesOverviewPage,
+            ),
+          ),
           {
             path: 'infrastructure',
             handle: crumb('Infrastructure'),

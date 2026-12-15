@@ -660,3 +660,56 @@ describe('SSL auto-refresh', () => {
     expect(await db.renewalEvent.count({ where: { assetId: ids.renewed } })).toBe(1);
   });
 });
+
+describe('websites overview (portfolio)', () => {
+  it('lists every asset with yearly cost per website and never includes credentials', async () => {
+    const w = await website();
+    const d = await domain(w, plus(20)); // ₹899 / year, due within 30 days
+    await api.post('/infrastructure/hosting', {
+      websiteId: w,
+      provider: 'Hostinger',
+      plan: 'Business',
+      startDate: '',
+      expiresOn: plus(200),
+      cost: '500',
+      billingCycle: 'MONTHLY', // ₹6,000 / year
+      autoRenew: true,
+      status: 'ACTIVE',
+      notes: '',
+    });
+    const srv = await api.post('/infrastructure/servers', {
+      websiteId: w,
+      name: `vps-${uid()}`,
+      provider: 'Hostinger',
+      environment: 'PRODUCTION',
+      hostIdentifier: '',
+      region: '',
+      plan: 'KVM 2',
+      expiresOn: '',
+      cost: '1000',
+      billingCycle: 'ONE_TIME', // not a running cost
+      autoRenew: false,
+      status: 'ACTIVE',
+      notes: '',
+    });
+    await api.post(`/infrastructure/servers/${srv.body.data.id as string}/credentials`, {
+      label: 'root',
+      username: 'root',
+      vaultReference: '',
+      secret: `S3cret-${uid()}`,
+    });
+
+    const r = await api.get('/infrastructure/portfolio');
+    expect(r.status).toBe(200);
+    const site = (
+      r.body.data.websites as { id: string; annualCost: string; servers: object[] }[]
+    ).find((x) => x.id === w);
+    expect(site?.annualCost).toBe('6899.00');
+    expect(site?.servers[0]).not.toHaveProperty('credentials');
+    expect(JSON.stringify(r.body)).not.toContain('S3cret-');
+    const domains = (site as unknown as { domains: { name: string; daysLeft: number }[] }).domains;
+    expect(domains[0]).toMatchObject({ name: d.name, daysLeft: 20 });
+    expect(r.body.data.summary.dueIn30Days.count).toBeGreaterThanOrEqual(1);
+    expect(Number(r.body.data.summary.annualCost)).toBeGreaterThanOrEqual(6899);
+  });
+});

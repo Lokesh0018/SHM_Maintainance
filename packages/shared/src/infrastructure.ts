@@ -350,6 +350,8 @@ export interface WebsitePortfolioDto extends Omit<WebsiteSummaryDto, 'counts' | 
   hosting: HostingDto[];
   ssl: SslDto[];
   servers: Omit<ServerDto, 'credentials'>[];
+  /** Yearly running cost of this website's active assets (same rules as the summary). */
+  annualCost: string;
 }
 
 /** Totals for the Websites overview page, computed on the server (active assets only). */

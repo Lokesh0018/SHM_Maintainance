@@ -318,6 +318,7 @@ async function portfolioWebsites(db: Db): Promise<WebsitePortfolioDto[]> {
       const { credentials: _omit, ...server } = serverDto(r);
       return server;
     }),
+    annualCost: '0.00',
   }));
 }
 
@@ -340,9 +341,11 @@ export async function websitePortfolio(db: Db): Promise<WebsitePortfolioResponse
   let manual = 0;
   const counts = { domains: 0, hosting: 0, ssl: 0, servers: 0 };
   const priced = (cost: string | null, perYear: number | null) => {
-    if (cost !== null && perYear !== null) annual = annual.plus(new Decimal(cost).times(perYear));
+    if (cost === null || perYear === null) return new Decimal(0);
+    return new Decimal(cost).times(perYear);
   };
   for (const w of websites) {
+    let siteAnnual = new Decimal(0);
     const assets = [
       ...w.domains.map((d) => ({ ...d, price: d.renewalCost, perYear: 1 })),
       ...w.hosting.map((h) => ({ ...h, price: h.cost, perYear: YEARLY[h.billingCycle] ?? null })),
@@ -354,7 +357,9 @@ export async function websitePortfolio(db: Db): Promise<WebsitePortfolioResponse
     counts.ssl += w.ssl.filter((c) => c.status === 'ACTIVE').length;
     counts.servers += w.servers.filter((v) => v.status === 'ACTIVE').length;
     for (const a of assets) {
-      priced(a.price, a.perYear);
+      const yearly = priced(a.price, a.perYear);
+      annual = annual.plus(yearly);
+      siteAnnual = siteAnnual.plus(yearly);
       if (a.daysLeft !== null && a.daysLeft < 0) expired++;
       if (a.daysLeft !== null && a.daysLeft >= 0 && a.daysLeft <= 30) {
         dueCount++;
@@ -362,6 +367,7 @@ export async function websitePortfolio(db: Db): Promise<WebsitePortfolioResponse
       }
       if (!a.autoRenew && a.expiresOn !== null) manual++;
     }
+    w.annualCost = siteAnnual.toFixed(2);
   }
   return {
     websites,

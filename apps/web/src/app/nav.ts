@@ -61,7 +61,13 @@ export interface NavSection {
  * (docs/BUSINESSOS_MASTER_PLAN.md §6, deviation X5: no placeholder navigation).
  */
 export const NAV_SECTIONS: NavSection[] = [
-  { label: null, items: [{ label: 'Dashboard', to: '/', icon: LayoutDashboard, end: true }] },
+  {
+    label: null,
+    items: [
+      { label: 'Dashboard', to: '/', icon: LayoutDashboard, end: true },
+      { label: 'Websites', to: '/websites', icon: Globe, permission: PERMISSIONS.INFRA_READ },
+    ],
+  },
   {
     label: 'Sales',
     items: [
@@ -113,7 +119,7 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Websites & Infrastructure',
     items: [
       {
-        label: 'Websites',
+        label: 'Manage Websites',
         to: '/infrastructure/websites',
         icon: Globe,
         permission: PERMISSIONS.INFRA_READ,
