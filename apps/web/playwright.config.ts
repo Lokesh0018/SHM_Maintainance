@@ -6,8 +6,9 @@ import { defineConfig, devices } from '@playwright/test';
  * API on :4100 using the TEST database, web on :5174 proxying to it.
  * A throwaway admin with a random per-run password is created by apps/api/test/e2e-server.ts.
  */
-const API_PORT = 4100;
-const WEB_PORT = 5174;
+// Override when another project already uses these ports, e.g. E2E_WEB_PORT=5184.
+const API_PORT = Number(process.env.E2E_API_PORT ?? 4100);
+const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 5174);
 process.env.E2E_ADMIN_EMAIL ??= 'e2e-admin@businessos.test';
 process.env.E2E_ADMIN_PASSWORD ??= `e2e-${randomBytes(18).toString('base64url')}`;
 

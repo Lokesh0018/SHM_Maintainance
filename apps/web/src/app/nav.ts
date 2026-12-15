@@ -20,14 +20,10 @@ import {
   ClipboardCheck,
   FileSpreadsheet,
   ShoppingCart,
-  Target,
-  UserRound,
   Building2,
   Factory,
   GraduationCap,
   Megaphone,
-  ClipboardList,
-  FileSignature,
   Repeat,
   HandCoins,
   Hourglass,
@@ -60,6 +56,10 @@ export interface NavSection {
 }
 
 /**
+ * Hidden from the menu at the owner's request (2026-12-15), pages still reachable by link (from
+ * notifications, reports and payments): Pipeline, Employees, Payroll, AMC Contracts and
+ * Maintenance Plans.
+ *
  * Only modules that actually work are listed. Each phase adds its modules here
  * (docs/BUSINESSOS_MASTER_PLAN.md §6, deviation X5: no placeholder navigation).
  */
@@ -69,7 +69,6 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Sales',
     items: [
       { label: 'Clients', to: '/clients', icon: Users, permission: PERMISSIONS.CLIENTS_READ },
-      { label: 'Pipeline', to: '/sales/pipeline', icon: Target, permission: PERMISSIONS.CRM_READ },
       {
         label: 'Quotations',
         to: '/sales/quotations',
@@ -121,15 +120,8 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    label: 'People & Tools',
+    label: 'Tools',
     items: [
-      {
-        label: 'Employees',
-        to: '/people/employees',
-        icon: UserRound,
-        permission: PERMISSIONS.HR_READ,
-      },
-      { label: 'Payroll', to: '/people/payroll', icon: Wallet, permission: PERMISSIONS.HR_READ },
       {
         label: 'Software',
         to: '/software',
@@ -158,23 +150,6 @@ export const NAV_SECTIONS: NavSection[] = [
         to: '/infrastructure/maintenance',
         icon: Wrench,
         permission: PERMISSIONS.INFRA_READ,
-      },
-    ],
-  },
-  {
-    label: 'AMC & Subscriptions',
-    items: [
-      {
-        label: 'Contracts',
-        to: '/amc/contracts',
-        icon: FileSignature,
-        permission: PERMISSIONS.AMC_READ,
-      },
-      {
-        label: 'Maintenance Plans',
-        to: '/amc/plans',
-        icon: ClipboardList,
-        permission: PERMISSIONS.AMC_READ,
       },
     ],
   },

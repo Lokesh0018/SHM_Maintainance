@@ -30,10 +30,8 @@ test.describe('AMC contracts', () => {
     await expect(page.getByRole('heading', { name: client })).toBeVisible();
 
     // Plan with live GST preview
-    await page
-      .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name: 'Maintenance Plans' })
-      .click();
+    // Not in the menu (owner decision, 2026-12-15); the page is still reachable by address.
+    await page.goto('/amc/plans');
     await page.getByRole('button', { name: 'New plan' }).click();
     await page.getByLabel(/Plan name/).fill(plan);
     await page.getByLabel(/Price per cycle/).fill('12000');
@@ -42,10 +40,7 @@ test.describe('AMC contracts', () => {
     await expect(page.getByRole('cell', { name: plan, exact: true })).toBeVisible();
 
     // Manual contract from the plan
-    await page
-      .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name: 'Contracts' })
-      .click();
+    await page.goto('/amc/contracts');
     await page.getByRole('button', { name: 'New contract' }).click();
     await page.getByLabel(/^Find client/).fill(client);
     await expect(page.getByRole('option', { name: client })).toBeAttached();

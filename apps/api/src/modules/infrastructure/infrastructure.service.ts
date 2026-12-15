@@ -40,6 +40,12 @@ export interface Actor {
   meta: RequestMeta;
 }
 
+/** A signed-in user, or a background job (no user, no request). */
+export interface UserOrSystemActor {
+  userId: string | null;
+  meta: RequestMeta | null;
+}
+
 const today = () => businessToday();
 const iso = (d: Date | null) => (d ? isoFromDate(d) : null);
 const left = (d: Date | null) => (d ? daysBetween(today(), isoFromDate(d)) : null);
@@ -516,7 +522,7 @@ export async function renewAsset(
   type: AssetType,
   id: string,
   input: z.output<typeof renewSchema>,
-  actor: Actor,
+  actor: UserOrSystemActor,
 ): Promise<void> {
   await lockAsset(tx, type, id);
   const asset = await loadAsset(tx, type, id);

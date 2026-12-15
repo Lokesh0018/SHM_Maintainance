@@ -3,6 +3,7 @@ import { SUPER_ADMIN_ROLE, businessToday } from '@businessos/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../src/lib/password.js';
 import { runExpiryReminders } from '../../src/modules/infrastructure/reminders.job.js';
+import { runSslRefresh } from '../../src/modules/infrastructure/ssl-refresh.job.js';
 import { PASSWORD, createTestContext, createUser, signIn, type Session } from './helpers.js';
 
 const { app, db } = createTestContext();
@@ -546,5 +547,116 @@ describe('notifications', () => {
     expect((await api.get('/notifications/unread-count')).body.data.count).toBe(count - 1);
     await api.post('/notifications/read-all');
     expect((await api.get('/notifications/unread-count')).body.data.count).toBe(0);
+  });
+});
+
+describe('SSL auto-refresh', () => {
+  async function ssl(commonName: string, expiresOn: string, autoRenew = true) {
+    const site = await website();
+    const r = await api.post('/infrastructure/ssl-certificates', {
+      websiteId: site,
+      domainId: '',
+      commonName,
+      issuer: "Let's Encrypt",
+      validFrom: plus(-80),
+      expiresOn,
+      autoRenew,
+      status: 'ACTIVE',
+      notes: '',
+    });
+    expect(r.status).toBe(201);
+    return r.body.data.id as string;
+  }
+
+  it('records a renewal from the live certificate, once, and ignores untrusted or wrong ones', async () => {
+    const tag = uid();
+    const renewed = `renewed-${tag}.example.com`;
+    const same = `same-${tag}.example.com`;
+    const untrusted = `untrusted-${tag}.example.com`;
+    const wrongName = `wrong-${tag}.example.com`;
+    const manual = `manual-${tag}.example.com`;
+    const ids = {
+      renewed: await ssl(renewed, plus(10)),
+      same: await ssl(same, plus(60)),
+      untrusted: await ssl(untrusted, plus(10)),
+      wrongName: await ssl(wrongName, plus(10)),
+      manual: await ssl(manual, plus(10), false),
+    };
+    // A reminder for the old expiry, which the renewal should mark as read.
+    await runExpiryReminders(db, TODAY);
+    expect((await remindersFor(ids.renewed)).some((n) => n.readAt === null)).toBe(true);
+
+    const day = (iso: string) => new Date(`${iso}T06:00:00Z`);
+    const fetched: string[] = [];
+    const lookup = (host: string) => {
+      fetched.push(host);
+      if (host === renewed)
+        return {
+          validFrom: day(plus(-1)),
+          validTo: day(plus(89)),
+          names: [renewed, `www.${renewed}`],
+          trusted: true,
+          trustError: null,
+        };
+      if (host === same)
+        return {
+          validFrom: day(plus(-30)),
+          validTo: day(plus(60)),
+          names: [same],
+          trusted: true,
+          trustError: null,
+        };
+      if (host === untrusted)
+        return {
+          validFrom: day(plus(-1)),
+          validTo: day(plus(89)),
+          names: [untrusted],
+          trusted: false,
+          trustError: 'SELF_SIGNED',
+        };
+      if (host === wrongName)
+        return {
+          validFrom: day(plus(-1)),
+          validTo: day(plus(89)),
+          names: ['other.example.com'],
+          trusted: true,
+          trustError: null,
+        };
+      throw new Error('not part of this test');
+    };
+    // Like the real fetcher: a promise that rejects for unknown hosts.
+    const fetcher = (host: string) =>
+      new Promise<ReturnType<typeof lookup>>((ok) => ok(lookup(host)));
+
+    const first = await runSslRefresh(db, fetcher);
+    expect(fetched).not.toContain(manual); // auto-renew off: never checked
+    expect(first.updated).toContainEqual({
+      commonName: renewed,
+      previous: plus(10),
+      newExpiry: plus(89),
+    });
+    expect(first.failed.find((f) => f.commonName === untrusted)?.error).toMatch(/not trusted/);
+    expect(first.failed.find((f) => f.commonName === wrongName)?.error).toMatch(/does not cover/);
+
+    const after = await db.sslCertificate.findUniqueOrThrow({ where: { id: ids.renewed } });
+    expect(after.expiresOn.toISOString().slice(0, 10)).toBe(plus(89));
+    for (const id of [ids.same, ids.untrusted, ids.wrongName, ids.manual]) {
+      const c = await db.sslCertificate.findUniqueOrThrow({ where: { id } });
+      expect(c.expiresOn.toISOString().slice(0, 10)).not.toBe(plus(89));
+    }
+    const history = await db.renewalEvent.findMany({ where: { assetId: ids.renewed } });
+    expect(history).toHaveLength(1);
+    expect(history[0]?.renewedOn.toISOString().slice(0, 10)).toBe(plus(-1));
+    expect(history[0]?.createdById).toBeNull();
+    expect((await remindersFor(ids.renewed)).every((n) => n.readAt !== null)).toBe(true);
+    const audit = await db.auditLog.findFirst({
+      where: { entityId: ids.renewed, action: 'infra.asset_renewed' },
+    });
+    expect(audit?.actorUserId).toBeNull();
+
+    // Running again changes nothing.
+    const second = await runSslRefresh(db, fetcher);
+    expect(second.updated.find((u) => u.commonName === renewed)).toBeUndefined();
+    expect(await db.renewalEvent.count({ where: { assetId: ids.renewed } })).toBe(1);
   });
 });

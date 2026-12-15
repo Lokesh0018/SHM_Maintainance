@@ -5,6 +5,7 @@ import type { Db } from '../../lib/db.js';
 import { AMC_DUE_JOB, runAmcDueJob } from '../amc/amc-due.job.js';
 import { runEmailJob, type Mailer } from '../email/email.service.js';
 import { REMINDER_JOB, runExpiryReminders } from '../infrastructure/reminders.job.js';
+import { runSslRefresh, SSL_REFRESH_JOB } from '../infrastructure/ssl-refresh.job.js';
 import { OPERATIONS_DUE_JOB, runOperationsDueJob } from '../operations-due.job.js';
 import { processDueEvents } from '../razorpay/events.service.js';
 import type { RazorpayGateway } from '../razorpay/gateway.js';
@@ -38,6 +39,15 @@ export const SETTLEMENT_JOB = 'razorpay.fetch_settlements';
  * on schedule or by hand, never duplicates notifications, emails or postings.
  */
 export const JOB_DEFS: JobDef[] = [
+  // Before the reminders, so a certificate that has already renewed raises no reminder.
+  {
+    name: SSL_REFRESH_JOB,
+    label: 'SSL auto-refresh',
+    description:
+      'Reads the live certificate of each auto-renewing SSL entry and records renewals automatically.',
+    scheduled: true,
+    run: ({ db }) => runSslRefresh(db),
+  },
   {
     name: REMINDER_JOB,
     label: 'Expiry reminders',
