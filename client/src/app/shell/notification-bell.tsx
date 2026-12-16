@@ -52,14 +52,14 @@ export function NotificationBell() {
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
-          size="icon-sm"
-          className="relative"
+          size="icon"
+          className="relative bg-white text-muted-foreground shadow-[0_1px_3px_rgb(15_23_42/0.08)] ring-1 ring-border/60 hover:bg-white hover:text-primary [&_svg]:size-[18px]"
           aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
         >
           <Bell />
           {unread > 0 && (
             <span
-              className="num absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold text-white"
+              className="num absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-semibold text-white ring-2 ring-white"
               aria-hidden
             >
               {unread > 99 ? '99+' : unread}

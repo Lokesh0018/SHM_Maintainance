@@ -20,6 +20,16 @@ function initials(name: string): string {
     .join('');
 }
 
+function roleLabel(roles: string[]): string {
+  const role = roles[0];
+  if (!role) return 'Member';
+  return role
+    .toLowerCase()
+    .split('_')
+    .map((w) => (w[0]?.toUpperCase() ?? '') + w.slice(1))
+    .join(' ');
+}
+
 export function UserMenu() {
   const user = useCurrentUser();
   const logout = useLogout();
@@ -27,9 +37,9 @@ export function UserMenu() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex items-center gap-2 rounded-md py-1 pl-1 pr-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+      <DropdownMenuTrigger className="flex h-10 shrink-0 cursor-pointer items-center gap-2.5 rounded-full bg-white py-1 pl-1 pr-1 text-left shadow-[0_1px_3px_rgb(15_23_42/0.08)] ring-1 ring-border/60 transition-colors duration-200 hover:ring-input focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pr-3">
         <span
-          className="flex size-8 items-center justify-center rounded-full bg-navy text-xs font-semibold text-white"
+          className="flex size-8 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--primary),var(--deep))] text-xs font-semibold text-white"
           aria-hidden
         >
           {initials(user.name)}
@@ -37,7 +47,7 @@ export function UserMenu() {
         <span className="hidden min-w-0 leading-tight md:block">
           <span className="block max-w-40 truncate text-[13px] font-medium">{user.name}</span>
           <span className="block max-w-40 truncate text-[11px] text-muted-foreground">
-            Super Admin
+            {roleLabel(user.roles)}
           </span>
         </span>
         <ChevronDown className="hidden size-4 text-muted-foreground md:block" aria-hidden />
