@@ -14,7 +14,8 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError, api } from '@/lib/api';
 
-const selectClass = 'h-9 w-full rounded-md border border-input bg-surface-raised px-2 text-sm';
+const selectClass =
+  'h-10 w-full cursor-pointer rounded-full border border-input bg-white/90 px-4 text-sm';
 
 function Form({ o, canWrite }: { o: EmailOverviewDto; canWrite: boolean }) {
   const qc = useQueryClient();

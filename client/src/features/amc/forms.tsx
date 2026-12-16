@@ -36,8 +36,9 @@ import { api } from '@/lib/api';
 import { applyServerErrors } from '@/lib/forms';
 import { TAX_OPTIONS } from './common';
 
-const selectClass = 'h-9 w-full rounded-md border border-input bg-surface-raised px-2 text-sm';
-const textareaClass = 'w-full rounded-md border border-input bg-surface-raised px-3 py-2 text-sm';
+const selectClass =
+  'h-10 w-full cursor-pointer rounded-full border border-input bg-white/90 px-4 text-sm';
+const textareaClass = 'w-full rounded-2xl border border-input bg-white/90 px-4 py-2.5 text-sm';
 
 /** Preview of the amount charged per cycle, from the shared (server-identical) calculation. */
 function CycleTotal({

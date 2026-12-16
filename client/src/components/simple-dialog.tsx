@@ -16,9 +16,9 @@ import { Input } from '@/components/ui/input';
 
 /** Field styles shared by simple forms (native select and textarea). */
 export const selectClass =
-  'h-10 w-full cursor-pointer rounded-xl border border-input bg-surface-raised px-3 text-sm transition-colors focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-ring/30';
+  'h-10 w-full cursor-pointer rounded-full border border-input bg-white/90 px-4 text-sm transition-colors focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-ring/30';
 export const textareaClass =
-  'w-full rounded-xl border border-input bg-surface-raised px-3 py-2 text-sm transition-colors focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-ring/30';
+  'w-full rounded-2xl border border-input bg-white/90 px-4 py-2.5 text-sm transition-colors focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-ring/30';
 export interface SimpleField {
   name: string;
   label: string;

@@ -40,7 +40,7 @@ const FIELDS = [
 ] as const;
 type Values = Record<(typeof FIELDS)[number], string>;
 const selectClass =
-  'h-9 w-full rounded-md border border-input bg-surface-raised px-2 text-sm shadow-xs';
+  'h-10 w-full cursor-pointer rounded-full border border-input bg-white/90 px-4 text-sm';
 
 export function PartyDialog({
   config,
@@ -175,7 +175,7 @@ export function PartyDialog({
               <FormField id="p-notes" label="Notes" error={err('notes')}>
                 <textarea
                   rows={3}
-                  className="w-full rounded-md border border-input bg-surface-raised px-3 py-2 text-sm"
+                  className="w-full rounded-2xl border border-input bg-white/90 px-4 py-2.5 text-sm"
                   {...form.register('notes')}
                 />
               </FormField>

@@ -26,7 +26,7 @@ import { cn } from '@/lib/utils';
 import { toDocView } from '@/features/documents/config';
 
 const selectClass =
-  'h-9 w-full rounded-md border border-input bg-surface-raised px-2 text-sm shadow-xs';
+  'h-10 w-full cursor-pointer rounded-full border border-input bg-white/90 px-4 text-sm';
 const AMOUNT = /^\d{1,13}(\.\d{1,2})?$/;
 const dec = (v: string) => (AMOUNT.test(v.trim()) ? new Decimal(v.trim()) : null);
 const METHOD_LABEL: Record<string, string> = {
@@ -188,7 +188,7 @@ export function RecordPaymentPage() {
             <div
               role="group"
               aria-label="Payment type"
-              className="grid grid-cols-2 rounded-md border p-0.5"
+              className="grid grid-cols-2 gap-1 rounded-full bg-surface p-1"
             >
               {(['RECEIPT', 'DISBURSEMENT'] as const).map((d) => (
                 <button
@@ -201,8 +201,10 @@ export function RecordPaymentPage() {
                     setAlloc({});
                   }}
                   className={cn(
-                    'rounded px-3 py-1.5 text-sm font-medium',
-                    direction === d ? 'bg-navy text-white' : 'text-muted-foreground hover:bg-muted',
+                    'cursor-pointer rounded-full px-3 py-2 text-sm font-medium transition-colors duration-200',
+                    direction === d
+                      ? 'bg-deep text-white shadow-sm'
+                      : 'text-muted-foreground hover:bg-white',
                   )}
                 >
                   {d === 'RECEIPT' ? 'Money in (client)' : 'Money out (vendor)'}
@@ -303,7 +305,7 @@ export function RecordPaymentPage() {
               <textarea
                 id="pay-notes"
                 rows={2}
-                className="rounded-md border border-input bg-surface-raised px-3 py-2 text-sm"
+                className="rounded-2xl border border-input bg-white/90 px-4 py-2.5 text-sm"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
               />

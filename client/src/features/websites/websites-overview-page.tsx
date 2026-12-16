@@ -300,8 +300,8 @@ export function WebsitesOverviewPage() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Websites</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h1 className="text-4xl font-light tracking-tight sm:text-5xl">Websites</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
             Every client website with its domains, subdomains, hosting, SSL and servers: plans,
             prices, expiry and renewal.
           </p>
@@ -328,7 +328,7 @@ export function WebsitesOverviewPage() {
         <>
           <Summary data={q.data} families={families.length} subdomainCount={subdomainCount} />
 
-          <div className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-surface-raised p-3 shadow-xs md:flex-row md:items-center md:justify-between">
+          <div className="glass flex flex-col gap-3 rounded-3xl p-3 md:flex-row md:rounded-full md:p-2 md:pl-3 md:items-center md:justify-between">
             <div className="relative md:w-80">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -418,17 +418,17 @@ function Summary({
 }) {
   const s = data.summary;
   return (
-    <section aria-label="Summary" className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
-      <div className="col-span-2 flex flex-col justify-between rounded-2xl bg-[linear-gradient(135deg,var(--primary)_0%,#174f9e_55%,var(--navy)_120%)] p-5 xl:col-span-1 text-white shadow-[0_12px_32px_-12px_rgb(27_111_209/0.55)]">
+    <section aria-label="Summary" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div className="col-span-2 flex min-h-[176px] flex-col justify-between rounded-[1.75rem] bg-[radial-gradient(120%_90%_at_25%_0%,#a8c9f3_0%,#5f97df_42%,#1d4f91_100%)] p-5 text-white shadow-[0_18px_40px_-18px_rgb(29_79_145/0.65)] xl:col-span-1">
         <span
-          className="grid size-11 place-items-center rounded-xl bg-white text-primary"
+          className="grid size-10 place-items-center rounded-full bg-white/25 text-white ring-1 ring-white/50 backdrop-blur"
           aria-hidden
         >
           <Wallet className="size-5" />
         </span>
         <div className="mt-4">
-          <p className="text-sm font-medium text-white/85">Yearly running cost</p>
-          <p className="num text-[26px] font-bold leading-tight tracking-tight">
+          <p className="text-sm text-white/85">Yearly running cost</p>
+          <p className="num mt-0.5 text-3xl font-light leading-tight tracking-tight">
             {formatINR(s.annualCost)}
           </p>
           <p className="text-xs text-white/75">Active domains, hosting and servers</p>
@@ -480,10 +480,10 @@ function SummaryCard({
   tone?: 'warning' | 'danger' | undefined;
 }) {
   return (
-    <div className="flex flex-col justify-between rounded-2xl border border-border/70 bg-surface-raised p-4 sm:p-5 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_8px_24px_-12px_rgb(15_23_42/0.10)]">
+    <div className="glass flex min-h-[176px] flex-col justify-between rounded-[1.75rem] p-5">
       <span
         className={cn(
-          'grid size-11 place-items-center rounded-xl',
+          'grid size-10 place-items-center rounded-full',
           tone === 'danger'
             ? 'bg-danger-soft text-danger'
             : tone === 'warning'
@@ -495,8 +495,8 @@ function SummaryCard({
         <Icon className="size-5" />
       </span>
       <div className="mt-4">
-        <p className="text-sm font-medium text-muted-foreground">{label}</p>
-        <p className="num text-[22px] font-bold leading-tight tracking-tight sm:text-[26px]">
+        <p className="text-sm text-muted-foreground">{label}</p>
+        <p className="num mt-0.5 text-2xl font-light leading-tight tracking-tight sm:text-3xl">
           {value}
         </p>
         <p className="text-xs text-muted-foreground">{caption}</p>
@@ -512,7 +512,7 @@ function FamilyCard({ f }: { f: Family }) {
   const hosting = f.sites.flatMap((w) => w.hosting);
   const servers = f.sites.flatMap((w) => w.servers);
   return (
-    <article className="break-inside-avoid overflow-hidden rounded-2xl border border-border/70 bg-surface-raised shadow-[0_1px_2px_rgb(15_23_42/0.04),0_8px_24px_-12px_rgb(15_23_42/0.10)]">
+    <article className="break-inside-avoid overflow-hidden glass rounded-[1.75rem]">
       <header className="flex items-start gap-3 bg-[linear-gradient(180deg,var(--primary-soft),transparent)] p-5">
         <span
           className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-white shadow-sm"

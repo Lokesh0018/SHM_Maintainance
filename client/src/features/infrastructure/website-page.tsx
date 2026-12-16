@@ -428,7 +428,7 @@ function Credentials({ server, canWrite }: { server: ServerDto; canWrite: boolea
     },
   });
   return (
-    <div className="w-full rounded-md border bg-surface/60 px-3 py-2">
+    <div className="w-full rounded-2xl bg-surface px-4 py-2.5">
       <div className="flex items-center justify-between">
         <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           <KeyRound className="size-3.5" aria-hidden /> Credentials

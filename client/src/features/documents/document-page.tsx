@@ -137,7 +137,7 @@ const editorSchema = z
 type Values = z.infer<typeof editorSchema>;
 
 const selectClass =
-  'h-9 w-full min-w-0 rounded-md border border-input bg-surface-raised px-2 text-sm shadow-xs aria-invalid:border-danger';
+  'h-10 w-full min-w-0 cursor-pointer rounded-full border border-input bg-white/90 px-4 text-sm aria-invalid:border-danger';
 const addDays = (iso: string, days: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
@@ -609,7 +609,7 @@ function DocumentEditor({ config, doc }: { config: DocConfig; doc: AnyDoc | null
               <FormField id="notes" label={isInvoice ? 'Notes to client' : 'Notes'}>
                 <textarea
                   rows={2}
-                  className="w-full rounded-md border border-input bg-surface-raised px-3 py-2 text-sm"
+                  className="w-full rounded-2xl border border-input bg-white/90 px-4 py-2.5 text-sm"
                   {...form.register('notes')}
                 />
               </FormField>
@@ -617,7 +617,7 @@ function DocumentEditor({ config, doc }: { config: DocConfig; doc: AnyDoc | null
                 <FormField id="terms" label="Terms">
                   <textarea
                     rows={2}
-                    className="w-full rounded-md border border-input bg-surface-raised px-3 py-2 text-sm"
+                    className="w-full rounded-2xl border border-input bg-white/90 px-4 py-2.5 text-sm"
                     {...form.register('terms')}
                   />
                 </FormField>

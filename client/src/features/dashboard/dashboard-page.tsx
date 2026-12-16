@@ -79,7 +79,7 @@ export function DashboardPage() {
   const firstName = user.name.split(' ')[0] ?? user.name;
   const canSeeFinance = hasPermission(user, PERMISSIONS.REPORTS_READ);
   return (
-    <div className="rounded-[2rem] bg-[linear-gradient(160deg,#f6f9ff_0%,#e6eefa_50%,#d8e5f6_100%)] p-4 shadow-[0_24px_60px_-30px_rgb(30_64_120/0.35)] ring-1 ring-white/80 sm:p-6">
+    <div>
       {canSeeFinance ? (
         <FinancialDashboard firstName={firstName} />
       ) : (

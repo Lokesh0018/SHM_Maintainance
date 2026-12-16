@@ -577,7 +577,7 @@ export function MarketingContractPage() {
                 </dd>
               </div>
             </dl>
-            <ul className="divide-y rounded-md border text-sm">
+            <ul className="divide-y overflow-hidden rounded-2xl border text-sm">
               {c.feeInvoices.length === 0 && (
                 <li className="px-3 py-2 text-muted-foreground">No fee invoices yet.</li>
               )}
@@ -648,7 +648,7 @@ export function MarketingContractPage() {
                 </div>
               ))}
             </dl>
-            <ul className="divide-y rounded-md border text-sm">
+            <ul className="divide-y overflow-hidden rounded-2xl border text-sm">
               {c.fundTransactions.length === 0 && (
                 <li className="px-3 py-2 text-muted-foreground">Nothing received yet.</li>
               )}

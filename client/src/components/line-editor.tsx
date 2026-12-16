@@ -32,7 +32,7 @@ export const blankLine = (target = ''): EditorLine => ({
 });
 
 const TAX_LABEL: Record<TaxType, string> = { NONE: 'No GST', IGST: 'IGST', CGST_SGST: 'CGST+SGST' };
-const cell = 'h-8 w-full rounded-md border border-input bg-surface-raised px-2 text-sm';
+const cell = 'h-9 w-full rounded-xl border border-input bg-white/90 px-2.5 text-sm';
 
 function preview(l: EditorLine): CalcLine | null {
   try {

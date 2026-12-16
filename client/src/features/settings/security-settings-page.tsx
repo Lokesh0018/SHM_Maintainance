@@ -186,7 +186,7 @@ function SetupDialog({ onClose }: { onClose: () => void }) {
             </DialogHeader>
             <DialogBody className="flex flex-col gap-4">
               <ul
-                className="grid grid-cols-2 gap-2 rounded-md border bg-surface p-4 font-mono text-sm"
+                className="grid grid-cols-2 gap-2 rounded-2xl bg-surface p-4 font-mono text-sm"
                 aria-label="Recovery codes"
               >
                 {recoveryCodes.map((c) => (
@@ -270,7 +270,7 @@ function SetupDialog({ onClose }: { onClose: () => void }) {
                   <img
                     src={setup.qrCodeDataUrl}
                     alt="QR code for your authenticator app"
-                    className="size-44 rounded-md border bg-white p-1"
+                    className="size-44 rounded-2xl border bg-white p-2"
                   />
                   <div className="min-w-0 text-sm">
                     <p className="text-muted-foreground">Can't scan? Enter this key manually:</p>

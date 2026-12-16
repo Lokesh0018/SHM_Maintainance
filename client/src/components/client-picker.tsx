@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 
-const selectClass = 'h-9 w-full rounded-md border border-input bg-surface-raised px-2 text-sm';
+const selectClass =
+  'h-10 w-full cursor-pointer rounded-full border border-input bg-white/90 px-4 text-sm';
 
 /**
  * Active-client chooser that searches on the server, so it works with any number of clients.

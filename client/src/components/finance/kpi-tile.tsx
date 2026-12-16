@@ -16,7 +16,7 @@ export function KpiTile({
 }) {
   const negative = value.startsWith('-');
   return (
-    <div className="rounded-lg border bg-surface-raised px-4 py-3.5 shadow-xs">
+    <div className="glass rounded-3xl px-5 py-4">
       <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
       <p
         className={cn(

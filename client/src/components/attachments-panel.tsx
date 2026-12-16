@@ -103,7 +103,7 @@ export function AttachmentsPanel({
           <Paperclip className="size-4" aria-hidden /> No files attached.
         </p>
       ) : (
-        <ul className="divide-y rounded-md border">
+        <ul className="divide-y overflow-hidden rounded-2xl border">
           {q.data?.map((a) => (
             <li key={a.id} className="flex items-center gap-3 px-3 py-2 text-sm">
               <Paperclip className="size-4 shrink-0 text-muted-foreground" aria-hidden />

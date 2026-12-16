@@ -67,7 +67,7 @@ export function ConfirmDialog({
                   rows={2}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  className="rounded-md border border-input bg-surface-raised px-3 py-2 text-sm focus-visible:border-ring"
+                  className="rounded-2xl border border-input bg-white/90 px-4 py-2.5 text-sm focus-visible:border-ring"
                   placeholder="Recorded in the audit log"
                 />
               </div>

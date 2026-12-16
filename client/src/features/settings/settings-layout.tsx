@@ -16,17 +16,20 @@ export function SettingsLayout() {
         title="Settings"
         description="Company profile, account security, reminders and background jobs."
       />
-      <nav aria-label="Settings sections" className="mb-6 flex gap-1 border-b">
+      <nav
+        aria-label="Settings sections"
+        className="glass no-scrollbar mb-6 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full p-1"
+      >
         {tabs.map((t) => (
           <NavLink
             key={t.to}
             to={t.to}
             className={({ isActive }) =>
               cn(
-                '-mb-px border-b-2 px-3 pb-2.5 pt-1 text-sm font-medium transition-colors',
+                'shrink-0 cursor-pointer rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                 isActive
-                  ? 'border-primary text-foreground'
-                  : 'border-transparent text-muted-foreground hover:text-foreground',
+                  ? 'bg-deep text-white shadow-[0_8px_18px_-10px_rgb(29_79_145/0.8)]'
+                  : 'text-muted-foreground hover:bg-white hover:text-foreground',
               )
             }
           >

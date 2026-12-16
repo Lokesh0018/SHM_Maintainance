@@ -19,8 +19,6 @@ export interface HubTab {
   params?: Record<string, string>;
 }
 
-const CARD_SHADOW = 'shadow-[0_1px_2px_rgb(15_23_42/0.04),0_8px_24px_-12px_rgb(15_23_42/0.10)]';
-
 /**
  * A section page (Sales, Purchases, Packages, Training, Digital marketing): title, summary cards,
  * then the section's screens as tabs. Hosted screens render their headers as compact toolbars.
@@ -47,20 +45,20 @@ export function Hub({
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+          <h1 className="text-4xl font-light tracking-tight sm:text-5xl">{title}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{description}</p>
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </header>
 
       {summary}
 
-      <div className={cn('rounded-2xl border border-border/70 bg-surface-raised', CARD_SHADOW)}>
+      <div className="glass rounded-[1.75rem]">
         {tabs.length > 1 && (
           <div
             role="tablist"
             aria-label={title}
-            className="flex gap-1 overflow-x-auto border-b border-border/70 px-3 pt-3"
+            className="no-scrollbar mx-4 mt-4 flex w-fit max-w-[calc(100%-2rem)] gap-1 overflow-x-auto rounded-full bg-surface p-1 sm:mx-5 sm:mt-5"
           >
             {tabs.map((t) => {
               const on = t.value === active.value;
@@ -74,10 +72,10 @@ export function Hub({
                   aria-controls="hub-panel"
                   onClick={() => setParams({ tab: t.value, ...t.params }, { replace: true })}
                   className={cn(
-                    '-mb-px inline-flex shrink-0 cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                    'inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                     on
-                      ? 'border-primary text-primary'
-                      : 'border-transparent text-muted-foreground hover:text-foreground',
+                      ? 'bg-deep text-white shadow-[0_8px_18px_-10px_rgb(29_79_145/0.8)]'
+                      : 'text-muted-foreground hover:bg-white hover:text-foreground',
                   )}
                 >
                   <Icon className="size-4" aria-hidden />
@@ -89,7 +87,7 @@ export function Hub({
         )}
         <div id="hub-panel" role={tabs.length > 1 ? 'tabpanel' : undefined} className="p-4 sm:p-5">
           <EmbeddedHeaderContext.Provider value>
-            <Suspense fallback={<Skeleton className="h-72 rounded-xl" />}>
+            <Suspense fallback={<Skeleton className="h-72 rounded-3xl" />}>
               <Active key={active.value} />
             </Suspense>
           </EmbeddedHeaderContext.Provider>
@@ -102,7 +100,7 @@ export function Hub({
 /** Summary row: 2 columns on phones (hero spans both), 4 on wide screens. */
 export function HubSummary({ children }: { children: ReactNode }) {
   return (
-    <section aria-label="Summary" className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+    <section aria-label="Summary" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       {children}
     </section>
   );
@@ -127,17 +125,17 @@ export function HubStat({
   return (
     <div
       className={cn(
-        'flex flex-col justify-between rounded-2xl p-4 sm:p-5',
+        'relative flex min-h-[176px] flex-col justify-between overflow-hidden rounded-[1.75rem] p-5',
         hero
-          ? 'col-span-2 bg-[linear-gradient(135deg,var(--primary)_0%,#174f9e_55%,var(--navy)_120%)] text-white shadow-[0_12px_32px_-12px_rgb(27_111_209/0.55)] xl:col-span-1'
-          : cn('border border-border/70 bg-surface-raised', CARD_SHADOW),
+          ? 'col-span-2 bg-[radial-gradient(120%_90%_at_25%_0%,#a8c9f3_0%,#5f97df_42%,#1d4f91_100%)] text-white shadow-[0_18px_40px_-18px_rgb(29_79_145/0.65)] xl:col-span-1'
+          : 'glass',
       )}
     >
       <span
         className={cn(
-          'grid size-11 place-items-center rounded-xl',
+          'grid size-10 place-items-center rounded-full',
           hero
-            ? 'bg-white text-primary'
+            ? 'bg-white/25 text-white ring-1 ring-white/50 backdrop-blur'
             : tone === 'danger'
               ? 'bg-danger-soft text-danger'
               : tone === 'warning'
@@ -151,16 +149,14 @@ export function HubStat({
         <Icon className="size-5" />
       </span>
       <div className="mt-4">
-        <p className={cn('text-sm font-medium', hero ? 'text-white/85' : 'text-muted-foreground')}>
-          {label}
-        </p>
+        <p className={cn('text-sm', hero ? 'text-white/85' : 'text-muted-foreground')}>{label}</p>
         {value === null ? (
-          <Skeleton className={cn('mt-1 h-7 w-28', hero && 'bg-white/20')} />
+          <Skeleton className={cn('mt-1 h-8 w-32 rounded-full', hero && 'bg-white/20')} />
         ) : (
           <p
             className={cn(
-              'num font-bold leading-tight tracking-tight',
-              hero ? 'text-[26px]' : 'text-[22px] sm:text-[26px]',
+              'num mt-0.5 font-light leading-tight tracking-tight',
+              hero ? 'text-3xl' : 'text-2xl sm:text-3xl',
             )}
           >
             {value}

@@ -8,20 +8,22 @@
  */
 :root {
   --background: #ffffff;
-  --canvas: #eef2f8;
-  --surface: #f6f8fb;
+  --canvas: #e6eefa;
+  --surface: #f2f6fc;
   --surface-raised: #ffffff;
   --foreground: #0b1b33;
-  --muted: #eef2f7;
+  --muted: #ecf1f8;
   --muted-foreground: #5b6b82;
-  --border: #e2e8f0;
-  --input: #cfd8e3;
+  --border: #e1e9f4;
+  --input: #ccd8e8;
   --ring: #1b6fd1;
   --primary: #1b6fd1;
   --primary-hover: #155bb0;
   --primary-foreground: #ffffff;
   --primary-soft: #e8f1fc;
   --navy: #0b1b33;
+  /* Deep blue of the reference design: active pills, dark cards. */
+  --deep: #1d4f91;
   --success: #15803d;
   --success-soft: #e9f7ef;
   --warning: #b45309;
@@ -53,6 +55,7 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-soft: var(--primary-soft);
   --color-navy: var(--navy);
+  --color-deep: var(--deep);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
@@ -75,7 +78,9 @@
     text-rendering: optimizeLegibility;
   }
   body {
-    @apply bg-canvas text-foreground font-sans antialiased;
+    @apply text-foreground font-sans antialiased;
+    min-height: 100dvh;
+    background: linear-gradient(160deg, #f6f9ff 0%, #e6eefa 50%, #d8e5f6 100%);
     font-size: 14px;
     line-height: 1.5;
     font-feature-settings: 'cv11', 'ss01';
@@ -107,4 +112,14 @@
   &::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* Glassy white card of the reference design (dashboard and every page). */
+@utility glass {
+  background-color: rgb(255 255 255 / 0.8);
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.04),
+    0 14px 34px -18px rgb(30 64 120 / 0.3),
+    inset 0 0 0 1px rgb(255 255 255);
+  backdrop-filter: blur(8px);
 }

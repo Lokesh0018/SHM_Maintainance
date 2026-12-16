@@ -34,7 +34,8 @@ import { applyServerErrors } from '@/lib/forms';
 import { cn } from '@/lib/utils';
 import { ASSET_FORMS, CATEGORY_OPTIONS, ENV_OPTIONS, type FieldDef } from './common';
 
-const selectClass = 'h-9 w-full rounded-md border border-input bg-surface-raised px-2 text-sm';
+const selectClass =
+  'h-10 w-full cursor-pointer rounded-full border border-input bg-white/90 px-4 text-sm';
 
 type DynamicValues = Record<string, unknown>;
 /**
@@ -44,7 +45,7 @@ type DynamicValues = Record<string, unknown>;
 function dynamicResolver(schema: z.ZodType<FieldValues, FieldValues>): Resolver<DynamicValues> {
   return zodResolver(schema);
 }
-const textareaClass = 'w-full rounded-md border border-input bg-surface-raised px-3 py-2 text-sm';
+const textareaClass = 'w-full rounded-2xl border border-input bg-white/90 px-4 py-2.5 text-sm';
 
 /** Renders config-driven fields with labels, hints and inline errors. */
 function Fields<T extends FieldValues>({

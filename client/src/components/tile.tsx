@@ -21,16 +21,13 @@ export function Tile({
   children: ReactNode;
 }) {
   return (
-    <section
-      className={cn(
-        'flex min-w-0 flex-col rounded-2xl border border-border/70 bg-surface-raised p-5 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_8px_24px_-12px_rgb(15_23_42/0.10)]',
-        className,
-      )}
-    >
+    <section className={cn('glass flex min-w-0 flex-col rounded-[1.75rem] p-5', className)}>
       {(title ?? action ?? link) && (
         <header className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            {title && <h2 className="text-base font-semibold text-foreground">{title}</h2>}
+            {title && (
+              <h2 className="text-lg font-normal tracking-tight text-foreground">{title}</h2>
+            )}
             {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
           </div>
           <div className="flex shrink-0 items-center gap-1">
