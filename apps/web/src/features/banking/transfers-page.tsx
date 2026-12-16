@@ -11,7 +11,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, ArrowLeftRight, ArrowRight, Loader2, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router';
 import { toast } from 'sonner';
 import type { z } from 'zod';
 import { hasPermission, useCurrentUser } from '@/app/auth';
@@ -115,12 +114,7 @@ export function TransfersPage() {
               {q.data.data.map((t) => (
                 <tr key={t.id} className="border-t">
                   <td className="px-4 py-2.5">
-                    <Link
-                      to={`/finance/journals/${t.journalEntryId}`}
-                      className="font-mono text-xs text-primary hover:underline"
-                    >
-                      {t.transferNumber}
-                    </Link>
+                    <span className="font-mono text-xs">{t.transferNumber}</span>
                   </td>
                   <td className="num px-4 py-2.5">{formatDate(t.transferDate)}</td>
                   <td className="px-4 py-2.5">

@@ -9,8 +9,8 @@ test.beforeAll(() => {
 });
 
 test('unauthenticated users are sent to the login page', async ({ page }) => {
-  await page.goto('/audit-logs');
-  await expect(page).toHaveURL(/\/login\?next=%2Faudit-logs/);
+  await page.goto('/websites');
+  await expect(page).toHaveURL(/\/login\?next=%2Fwebsites/);
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
 
@@ -23,14 +23,13 @@ test('wrong password shows a generic error', async ({ page }) => {
 });
 
 test('admin signs in, navigates and signs out', async ({ page, isMobile }) => {
-  await page.goto('/audit-logs');
+  await page.goto('/websites');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
 
   // Returns to the page originally requested.
-  await expect(page.getByRole('heading', { name: 'Audit Logs' })).toBeVisible();
-  await expect(page.getByText('auth.login').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Websites', exact: true })).toBeVisible();
 
   // Navigate via the sidebar (desktop) or drawer (mobile).
   if (isMobile) {

@@ -27,21 +27,10 @@ test('capture key screens', async ({ page }, info) => {
   await expect(page.getByLabel(/Legal name/)).toBeVisible();
   await shot('company-settings');
 
-  await page.goto('/audit-logs');
-  await expect(page.getByText('auth.login').first()).toBeVisible();
-  await shot('audit-logs');
-
-  await page.goto('/finance/accounts');
-  await expect(page.getByText('Accounts Receivable')).toBeVisible();
-  await shot('chart-of-accounts');
-
-  await page.goto('/finance/journals');
-  await expect(page.getByRole('heading', { name: 'Journal Entries' })).toBeVisible();
-  await shot('journals');
-
-  await page.goto('/finance/journals/new');
-  await expect(page.getByRole('heading', { name: 'New journal entry' })).toBeVisible();
-  await shot('journal-editor');
+  await page.goto('/purchases');
+  await expect(page.getByRole('tab', { name: 'Bills' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await shot('purchases');
 
   await page.goto('/finance/receivables');
   await expect(page.getByRole('heading', { name: 'Receivables' })).toBeVisible();
@@ -118,7 +107,6 @@ test('capture key screens', async ({ page }, info) => {
     ['/sales/pipeline', 'pipeline', 'Sales Pipeline'],
     ['/people/payroll', 'payroll', 'Monthly Payroll'],
     ['/software', 'software', 'Software Subscriptions'],
-    ['/finance/purchase-orders', 'purchase-orders', 'Purchase Orders'],
   ] as const) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();

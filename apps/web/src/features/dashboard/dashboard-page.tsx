@@ -1070,7 +1070,7 @@ function RecentCard({ d, className }: { d: DashboardDto; className?: string }) {
       className={className}
       title="Recently posted"
       description="Latest ledger entries"
-      link={{ to: '/finance/journals', label: 'All journals' }}
+      link={{ to: '/finance/general-ledger', label: 'General ledger' }}
     >
       {d.recent.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">Nothing posted yet.</p>
@@ -1078,10 +1078,7 @@ function RecentCard({ d, className }: { d: DashboardDto; className?: string }) {
         <ul className="-mx-2 flex flex-col">
           {d.recent.map((r) => (
             <li key={r.entryId}>
-              <Link
-                to={`/finance/journals/${r.entryId}`}
-                className="flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2.5 transition-colors duration-200 hover:bg-surface"
-              >
+              <div className="flex items-center gap-3 rounded-xl px-2 py-2.5">
                 <span
                   className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
                   aria-hidden
@@ -1096,7 +1093,7 @@ function RecentCard({ d, className }: { d: DashboardDto; className?: string }) {
                   </span>
                 </span>
                 <Money value={r.amount} className="text-sm font-semibold" />
-              </Link>
+              </div>
             </li>
           ))}
         </ul>

@@ -32,35 +32,14 @@ function page(
 
 const P = PERMISSIONS;
 const financeRoutes: RouteObject[] = [
-  page('accounts', 'Chart of Accounts', P.LEDGER_READ, () =>
-    import('@/features/finance/accounts-page').then((m) => m.AccountsPage),
-  ),
-  page('journals', 'Journal Entries', P.LEDGER_READ, () =>
-    import('@/features/finance/journals-page').then((m) => m.JournalsPage),
-  ),
-  page('journals/new', 'New journal', P.LEDGER_READ, () =>
-    import('@/features/finance/journal-page').then((m) => m.JournalPage),
-  ),
-  page('journals/:id', 'Journal entry', P.LEDGER_READ, () =>
-    import('@/features/finance/journal-page').then((m) => m.JournalPage),
-  ),
   page('general-ledger', 'General Ledger', P.LEDGER_READ, () =>
     import('@/features/finance/general-ledger-page').then((m) => m.GeneralLedgerPage),
   ),
   page('trial-balance', 'Trial Balance', P.LEDGER_READ, () =>
     import('@/features/finance/trial-balance-page').then((m) => m.TrialBalancePage),
   ),
-  page('periods', 'Periods', P.LEDGER_READ, () =>
-    import('@/features/finance/periods-page').then((m) => m.PeriodsPage),
-  ),
-  // Vendor bills. Invoice pages were removed at the owner's request (2026-12-15).
-  page('bills', 'Bills', P.PURCHASES_READ, async () => {
-    const [{ DocumentsPage }, { BILL_CONFIG }] = await Promise.all([
-      import('@/features/documents/documents-page'),
-      import('@/features/documents/config'),
-    ]);
-    return () => <DocumentsPage config={BILL_CONFIG} />;
-  }),
+  // Vendor bills (list lives on the Purchases page). Invoice pages were removed (2026-12-15).
+  { path: 'bills', element: <Navigate to="/purchases?tab=bills" replace /> },
   ...['bills/new', 'bills/:id'].map((path) =>
     page(path, path.endsWith('new') ? 'New bill' : 'Bill', P.PURCHASES_READ, async () => {
       const [{ DocumentPage }, { BILL_CONFIG }] = await Promise.all([
@@ -92,19 +71,14 @@ const financeRoutes: RouteObject[] = [
     const { AgeingPage } = await import('@/features/reports/ageing-page');
     return () => <AgeingPage kind="RECEIVABLES" />;
   }),
-  page('payables', 'Payables', P.REPORTS_READ, async () => {
-    const { AgeingPage } = await import('@/features/reports/ageing-page');
-    return () => <AgeingPage kind="PAYABLES" />;
-  }),
+  { path: 'payables', element: <Navigate to="/purchases?tab=payables" replace /> },
   page('profit-loss', 'Profit & Loss', P.REPORTS_READ, () =>
     import('@/features/reports/profit-loss-page').then((m) => m.ProfitLossPage),
   ),
   page('cash', 'Cash Receipts & Payments', P.REPORTS_READ, () =>
     import('@/features/reports/cash-report-page').then((m) => m.CashReportPage),
   ),
-  page('purchase-orders', 'Purchase Orders', P.PURCHASES_READ, () =>
-    import('@/features/purchases/purchase-order-pages').then((m) => m.PurchaseOrdersPage),
-  ),
+  { path: 'purchase-orders', element: <Navigate to="/purchases?tab=orders" replace /> },
   page('purchase-orders/new', 'New purchase order', P.PURCHASES_WRITE, () =>
     import('@/features/purchases/purchase-order-pages').then((m) => m.NewPurchaseOrderPage),
   ),
@@ -232,13 +206,16 @@ const partyRoutes: RouteObject[] = (['clients', 'vendors'] as const).flatMap((ki
   const cfg = () =>
     import('@/features/parties/config').then((m) => (isClient ? m.CLIENT_CONFIG : m.VENDOR_CONFIG));
   return [
-    page(kind, isClient ? 'Clients' : 'Vendors', perm, async () => {
-      const [{ PartiesPage }, config] = await Promise.all([
-        import('@/features/parties/parties-page'),
-        cfg(),
-      ]);
-      return () => <PartiesPage config={config} />;
-    }),
+    // The vendor list lives on the Purchases page (tab).
+    isClient
+      ? page(kind, 'Clients', perm, async () => {
+          const [{ PartiesPage }, config] = await Promise.all([
+            import('@/features/parties/parties-page'),
+            cfg(),
+          ]);
+          return () => <PartiesPage config={config} />;
+        })
+      : { path: kind, element: <Navigate to="/purchases?tab=vendors" replace /> },
     page(`${kind}/:id`, isClient ? 'Client' : 'Vendor', perm, async () => {
       const [{ PartyDetailPage }, config] = await Promise.all([
         import('@/features/parties/party-detail-page'),
@@ -295,6 +272,9 @@ export const router = createBrowserRouter([
             children: [{ index: true, element: <Navigate to="/" replace /> }, ...financeRoutes],
           },
           ...partyRoutes,
+          page('purchases', 'Purchases', P.PURCHASES_READ, () =>
+            import('@/features/purchases/purchases-page').then((m) => m.PurchasesPage),
+          ),
           page('websites', 'Websites', P.INFRA_READ, () =>
             import('@/features/websites/websites-overview-page').then(
               (m) => m.WebsitesOverviewPage,
@@ -318,20 +298,6 @@ export const router = createBrowserRouter([
           page('notifications', 'Notifications', P.NOTIFICATIONS_READ, () =>
             import('@/features/notifications/notifications-page').then((m) => m.NotificationsPage),
           ),
-          {
-            path: 'audit-logs',
-            handle: crumb('Audit Logs'),
-            lazy: async () => {
-              const { AuditLogPage } = await import('@/features/audit/audit-log-page');
-              return {
-                Component: () => (
-                  <RequirePermission permission={PERMISSIONS.AUDIT_READ}>
-                    <AuditLogPage />
-                  </RequirePermission>
-                ),
-              };
-            },
-          },
           {
             path: 'settings',
             handle: crumb('Settings'),

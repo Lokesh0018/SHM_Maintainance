@@ -247,12 +247,7 @@ export function BankAccountPage() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{l.description}</span>
-                    <Link
-                      to={`/finance/journals/${l.entryId}`}
-                      className="font-mono text-xs text-primary hover:underline"
-                    >
-                      {l.entryNumber}
-                    </Link>
+                    <span className="font-mono text-xs text-muted-foreground">{l.entryNumber}</span>
                   </span>
                   <Money value={l.amount} className="font-medium" />
                   {selected && canWrite && (

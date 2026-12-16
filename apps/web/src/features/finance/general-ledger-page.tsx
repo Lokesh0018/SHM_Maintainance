@@ -1,7 +1,7 @@
 import type { GeneralLedgerDto } from '@businessos/shared';
 import { useQuery } from '@tanstack/react-query';
 import { BookOpen, Download } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { AccountSelect } from '@/components/finance/account-select';
 import { currentFyRange, DateRangeFields, type DateRange } from '@/components/finance/date-range';
 import { Money } from '@/components/finance/money';
@@ -167,12 +167,7 @@ export function GeneralLedgerPage() {
                           {formatDate(l.entryDate)}
                         </td>
                         <td className="px-4 py-2.5">
-                          <Link
-                            to={`/finance/journals/${l.entryId}`}
-                            className="num font-mono text-xs text-primary hover:underline"
-                          >
-                            {l.entryNumber}
-                          </Link>
+                          <span className="num font-mono text-xs">{l.entryNumber}</span>
                         </td>
                         <td className="max-w-md px-4 py-2.5">
                           <p className="truncate">{l.description}</p>

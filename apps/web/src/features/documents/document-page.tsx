@@ -16,7 +16,6 @@ import {
   AlertCircle,
   ArrowLeft,
   Ban,
-  BookOpenText,
   HandCoins,
   Loader2,
   Plus,
@@ -793,13 +792,6 @@ function DocumentView({ config, doc }: { config: DocConfig; doc: AnyDoc }) {
                 <ArrowLeft aria-hidden /> {config.plural}
               </Link>
             </Button>
-            {doc.journalEntryId && (
-              <Button asChild variant="ghost">
-                <Link to={`/finance/journals/${doc.journalEntryId}`}>
-                  <BookOpenText aria-hidden /> Ledger entry
-                </Link>
-              </Button>
-            )}
             {hasPermission(user, config.postPermission) &&
               doc.status !== 'VOID' &&
               doc.amountPaid === '0.00' && (

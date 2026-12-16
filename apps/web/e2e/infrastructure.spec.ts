@@ -31,7 +31,7 @@ test.describe('websites and renewals', () => {
 
     await page
       .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name: 'Websites' })
+      .getByRole('link', { name: 'Manage Websites' })
       .click();
     await page.getByRole('button', { name: 'New website' }).click();
     await page.getByLabel(/Website \/ project name/).fill(site);

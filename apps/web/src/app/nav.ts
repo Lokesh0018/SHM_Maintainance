@@ -1,10 +1,8 @@
 import { PERMISSIONS, type Permission } from '@businessos/shared';
 import {
+  ShoppingBag,
   ArrowLeftRight,
   BookOpen,
-  BookOpenText,
-  CalendarRange,
-  FileInput,
   Globe,
   CalendarClock,
   Wrench,
@@ -16,7 +14,6 @@ import {
   Repeat2,
   Cog,
   AppWindow,
-  ClipboardCheck,
   Building2,
   Factory,
   GraduationCap,
@@ -26,13 +23,9 @@ import {
   Hourglass,
   Landmark,
   LayoutDashboard,
-  ListTree,
-  Receipt,
   Scale,
-  ScrollText,
   Settings,
   TrendingUp,
-  Truck,
   Users,
   Wallet,
   type LucideIcon,
@@ -55,7 +48,9 @@ export interface NavSection {
 /**
  * Hidden from the menu at the owner's request (2026-12-15), pages still reachable by link (from
  * notifications, reports and payments): Pipeline, Employees, Payroll, AMC Contracts and
- * Maintenance Plans. Removed completely: Quotations, Sales Orders and Invoices.
+ * Maintenance Plans. Removed completely: Quotations, Sales Orders and Invoices (2026-12-15);
+ * the Accounting section and Audit Logs (2026-12-16). Vendors, Purchase Orders, Bills and Payables
+ * are tabs of the single Purchases page.
  *
  * Only modules that actually work are listed. Each phase adds its modules here
  * (docs/BUSINESSOS_MASTER_PLAN.md §6, deviation X5: no placeholder navigation).
@@ -69,7 +64,7 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    label: 'Sales',
+    label: 'Sales & Purchases',
     items: [
       { label: 'Clients', to: '/clients', icon: Users, permission: PERMISSIONS.CLIENTS_READ },
       {
@@ -78,29 +73,11 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: Hourglass,
         permission: PERMISSIONS.REPORTS_READ,
       },
-    ],
-  },
-  {
-    label: 'Purchases',
-    items: [
-      { label: 'Vendors', to: '/vendors', icon: Truck, permission: PERMISSIONS.VENDORS_READ },
       {
-        label: 'Purchase Orders',
-        to: '/finance/purchase-orders',
-        icon: ClipboardCheck,
+        label: 'Purchases',
+        to: '/purchases',
+        icon: ShoppingBag,
         permission: PERMISSIONS.PURCHASES_READ,
-      },
-      {
-        label: 'Bills',
-        to: '/finance/bills',
-        icon: FileInput,
-        permission: PERMISSIONS.PURCHASES_READ,
-      },
-      {
-        label: 'Payables',
-        to: '/finance/payables',
-        icon: Receipt,
-        permission: PERMISSIONS.REPORTS_READ,
       },
     ],
   },
@@ -251,29 +228,6 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    label: 'Accounting',
-    items: [
-      {
-        label: 'Chart of Accounts',
-        to: '/finance/accounts',
-        icon: ListTree,
-        permission: PERMISSIONS.LEDGER_READ,
-      },
-      {
-        label: 'Journal Entries',
-        to: '/finance/journals',
-        icon: BookOpenText,
-        permission: PERMISSIONS.LEDGER_READ,
-      },
-      {
-        label: 'Periods',
-        to: '/finance/periods',
-        icon: CalendarRange,
-        permission: PERMISSIONS.LEDGER_READ,
-      },
-    ],
-  },
-  {
     label: 'Administration',
     items: [
       {
@@ -287,12 +241,6 @@ export const NAV_SECTIONS: NavSection[] = [
         to: '/system/jobs',
         icon: Cog,
         permission: PERMISSIONS.SYSTEM_STATUS_READ,
-      },
-      {
-        label: 'Audit Logs',
-        to: '/audit-logs',
-        icon: ScrollText,
-        permission: PERMISSIONS.AUDIT_READ,
       },
       { label: 'Settings', to: '/settings', icon: Settings, permission: PERMISSIONS.SETTINGS_READ },
     ],

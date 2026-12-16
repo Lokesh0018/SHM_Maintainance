@@ -1,6 +1,6 @@
 import { Decimal, businessToday, toMoneyString, type PaymentDto } from '@businessos/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Ban, BookOpenText, Link2 } from 'lucide-react';
+import { ArrowLeft, Ban, Link2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -59,11 +59,6 @@ export function PaymentPage() {
             <Button asChild variant="ghost">
               <Link to="/finance/payments">
                 <ArrowLeft aria-hidden /> Payments
-              </Link>
-            </Button>
-            <Button asChild variant="ghost">
-              <Link to={`/finance/journals/${p.journalEntryId}`}>
-                <BookOpenText aria-hidden /> Ledger entry
               </Link>
             </Button>
             {p.status === 'POSTED' && (
