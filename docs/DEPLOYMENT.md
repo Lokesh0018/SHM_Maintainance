@@ -11,7 +11,7 @@ Two supported targets:
 
 ```bash
 sudo apt update && sudo apt install -y nginx mysql-server certbot python3-certbot-nginx git
-# Node.js 24 (NodeSource) and pnpm
+# Node.js 24 (NodeSource), npm included
 curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash - && sudo apt install -y nodejs
 sudo corepack enable
 sudo useradd --system --home /opt/businessos --shell /usr/sbin/nologin businessos
@@ -91,16 +91,16 @@ sudo -u businessos bash -c '
   R=/opt/businessos/releases/$(date -u +%Y%m%dT%H%M%SZ)
   git clone --depth 1 https://github.com/Lokesh0018/SHM_Maintainance.git "$R"
   cd "$R"
-  pnpm install --frozen-lockfile
-  pnpm build
-  ln -sfn /etc/businessos/api.env apps/api/.env
+  npm install --frozen-lockfile
+  npm run build
+  ln -sfn /etc/businessos/api.env server/.env
 '
 ```
 
 Then, in order:
 
 1. **Back up** (`sudo systemctl start businessos-backup.service`) — always before migrating.
-2. **Migrate** with the migrate user: `cd $R/apps/api && sudo bash -c 'set -a; . /etc/businessos/admin.env; DATABASE_URL=$MIGRATE_DATABASE_URL npx prisma migrate deploy'`.
+2. **Migrate** with the migrate user: `cd $R/server && sudo bash -c 'set -a; . /etc/businessos/admin.env; DATABASE_URL=$MIGRATE_DATABASE_URL npx prisma migrate deploy'`.
 3. **First install only — seed** (as the migrate user, same way as step 2): set `BOOTSTRAP_ADMIN_EMAIL/NAME/PASSWORD` temporarily, run `npx prisma db seed`, then delete `BOOTSTRAP_ADMIN_PASSWORD` from the env file. The admin must change the password and set up two-factor at first sign-in.
 4. **Switch:** `sudo ln -sfn $R /opt/businessos/current && sudo systemctl restart businessos-api businessos-worker`.
 5. **Verify:** section 7.
@@ -132,15 +132,15 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ## 7. Post-deploy verification
 
-| Check                                                                                                       | Expected                                                      |
-| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `curl -s https://<domain>/api/v1/health`                                                                    | `{"data":{"status":"ok"}}`                                    |
-| `curl -s https://<domain>/api/v1/ready`                                                                     | 200 (database reachable)                                      |
-| `curl -sI https://<domain>/`                                                                                | 200, `strict-transport-security`, no `x-powered-by`           |
-| `systemctl status businessos-api businessos-worker`                                                         | active (running)                                              |
-| Sign in → Background jobs                                                                                   | each scheduled job has a recent successful run (worker cycle) |
-| `cd apps/api && npx tsx --conditions=@businessos/source src/scripts/integrity-cli.ts` (or `pnpm integrity`) | all checks OK                                                 |
-| `systemctl list-timers businessos-backup.timer`                                                             | next run scheduled                                            |
+| Check                                                                                                                              | Expected                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `curl -s https://<domain>/api/v1/health`                                                                                           | `{"data":{"status":"ok"}}`                                    |
+| `curl -s https://<domain>/api/v1/ready`                                                                                            | 200 (database reachable)                                      |
+| `curl -sI https://<domain>/`                                                                                                       | 200, `strict-transport-security`, no `x-powered-by`           |
+| `systemctl status businessos-api businessos-worker`                                                                                | active (running)                                              |
+| Sign in → Background jobs                                                                                                          | each scheduled job has a recent successful run (worker cycle) |
+| `cd server && npx tsx --conditions=@businessos/source src/scripts/integrity-cli.ts` (or `npm run integrity -w @businessos/server`) | all checks OK                                                 |
+| `systemctl list-timers businessos-backup.timer`                                                                                    | next run scheduled                                            |
 
 ## 8. Monitoring and alerting
 
@@ -171,7 +171,7 @@ BusinessOS runs as one Node.js process on Hostinger shared hosting (account `u48
 
 | Topic              | Shared hosting                                                                                                                                                                                                                                     |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Database           | MariaDB 12 on `127.0.0.1`. The app sets strict SQL mode, UTC and a matching collation on every connection (`apps/api/src/lib/db.ts`), so server defaults do not matter.                                                                            |
+| Database           | MariaDB 12 on `127.0.0.1`. The app sets strict SQL mode, UTC and a matching collation on every connection (`server/src/lib/db.ts`), so server defaults do not matter.                                                                              |
 | Database users     | One user for everything. Separate rows-only, migration and backup users are not available.                                                                                                                                                         |
 | Background jobs    | Run inside the web process. Hostinger stops an app after 5 minutes without requests ("lsnode: no request in 300 seconds"), so a keep-alive cron job calls `/api/v1/health` every 4 minutes (below). Every job is idempotent, so a restart is safe. |
 | Settings           | Set in hPanel → Node.js → Environment variables, or with the API. Saving **replaces the whole set** and restarts the app. Hostinger writes them to `~/domains/maintenance.shmtech.in/hbuilds/config/.env` (mode 600).                              |
@@ -180,15 +180,15 @@ BusinessOS runs as one Node.js process on Hostinger shared hosting (account `u48
 
 ### Production settings
 
-`NODE_ENV=production`, `APP_ORIGIN=https://maintenance.shmtech.in`, `DATABASE_URL=mysql://<user>:<password>@127.0.0.1:3306/u480710474_businessos`, `CSRF_SECRET`, `DATA_ENCRYPTION_KEY`, `DATA_ENCRYPTION_KEY_VERSION=1`, `RUN_WORKER_IN_PROCESS=true`, `SERVE_WEB_DIR=apps/web/dist`, `ATTACHMENTS_DIR` (above), `TRUST_PROXY_HOPS=1`, `RAZORPAY_MODE=test`, `LOG_LEVEL=info`. Add `RAZORPAY_*` and `SMTP_*`/`EMAIL_FROM` when those are set up. Never change `DATA_ENCRYPTION_KEY` without a key rotation: stored secrets are encrypted with it.
+`NODE_ENV=production`, `APP_ORIGIN=https://maintenance.shmtech.in`, `DATABASE_URL=mysql://<user>:<password>@127.0.0.1:3306/u480710474_businessos`, `CSRF_SECRET`, `DATA_ENCRYPTION_KEY`, `DATA_ENCRYPTION_KEY_VERSION=1`, `RUN_WORKER_IN_PROCESS=true`, `SERVE_WEB_DIR=client/dist`, `ATTACHMENTS_DIR` (above), `TRUST_PROXY_HOPS=1`, `RAZORPAY_MODE=test`, `LOG_LEVEL=info`. Add `RAZORPAY_*` and `SMTP_*`/`EMAIL_FROM` when those are set up. Never change `DATA_ENCRYPTION_KEY` without a key rotation: stored secrets are encrypted with it.
 
 ### Build settings
 
-Node.js 24, pnpm, application type Express, build script `build`, entry file `apps/api/dist/server.js`, root directory `.`.
+Node.js 24, npm, application type Express, build script `build`, entry file `server/dist/server.js`, root directory `.`.
 
 ### Release
 
-1. **Migrations first**, when the release has any. In hPanel → Databases → Remote MySQL, allow your current IP for `u480710474_businessos`. Run `pnpm --filter @businessos/api db:deploy` with `DATABASE_URL` pointing at the remote host shown in hPanel (`srvNNNN.hstgr.io`), then **remove the remote access rule**. Migrations are additive, so the running version keeps working.
+1. **Migrations first**, when the release has any. In hPanel → Databases → Remote MySQL, allow your current IP for `u480710474_businessos`. Run `npm run db:deploy -w @businessos/server` with `DATABASE_URL` pointing at the remote host shown in hPanel (`srvNNNN.hstgr.io`), then **remove the remote access rule**. Migrations are additive, so the running version keeps working.
 2. **Deploy.** Either:
    - Git (once GitHub is linked in hPanel → Websites → Manage → Advanced → Git): each push to `main` builds and deploys.
    - Archive: `git archive --format=zip -o app.zip HEAD` (committed files only). Upload it to `public_html`, then start a Node.js build from the archive with the settings above. The build takes about a minute and switches over when it succeeds. A failed build leaves the previous version running.

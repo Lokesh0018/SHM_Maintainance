@@ -11,7 +11,7 @@ umask 077
 [ $# -ge 2 ] || { echo "Usage: $0 <backup-folder> <target-db> [attachments-dir]" >&2; exit 2; }
 SRC=$1; TARGET=$2; ATT_TARGET=${3:-}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-API_ENV_FILE=${API_ENV_FILE:-$ROOT/apps/api/.env}
+API_ENV_FILE=${API_ENV_FILE:-$ROOT/server/.env}
 MYSQL=${MYSQL:-mysql}
 if [ -n "${PROTECTED_DB:-}" ] && [ "$TARGET" = "$PROTECTED_DB" ] && [ "${ALLOW_PROTECTED:-}" != "yes" ]; then
   echo "Refusing to restore over $TARGET (PROTECTED_DB). Set ALLOW_PROTECTED=yes after stopping the app." >&2
@@ -48,4 +48,4 @@ if [ -n "$ATT_TARGET" ] && [ -f "$SRC/attachments.tar.gz" ]; then
   tar --force-local -xzf "$SRC/attachments.tar.gz" -C "$ATT_TARGET"
   echo "Attachments restored to $ATT_TARGET"
 fi
-echo "Restored into $TARGET. Next: run 'pnpm --filter @businessos/api integrity' against it."
+echo "Restored into $TARGET. Next: run 'npm run integrity -w @businessos/server' against it."

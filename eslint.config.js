@@ -11,9 +11,9 @@ export default tseslint.config(
       '**/dist/**',
       '**/coverage/**',
       '**/node_modules/**',
-      'apps/api/src/generated/**',
-      'apps/web/playwright-report/**',
-      'apps/web/test-results/**',
+      'server/src/generated/**',
+      'client/playwright-report/**',
+      'client/test-results/**',
       'eslint.config.js',
     ],
   },
@@ -24,7 +24,7 @@ export default tseslint.config(
     languageOptions: {
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['packages/shared/vitest.config.ts'],
+          allowDefaultProject: ['shared/vitest.config.ts'],
         },
         tsconfigRootDir: import.meta.dirname,
       },
@@ -49,7 +49,7 @@ export default tseslint.config(
   },
   {
     // Backend: no unsafe raw SQL (SECURITY.md §3.6).
-    files: ['apps/api/**/*.ts'],
+    files: ['server/**/*.ts'],
     languageOptions: { globals: globals.node },
     rules: {
       'no-restricted-properties': [
@@ -66,13 +66,13 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/web/**/*.{ts,tsx}'],
+    files: ['client/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
     plugins: { 'react-hooks': reactHooks },
     rules: reactHooks.configs.recommended.rules,
   },
   {
-    files: ['**/*.test.{ts,tsx}', '**/test/**/*.ts', 'apps/web/e2e/**/*.ts'],
+    files: ['**/*.test.{ts,tsx}', '**/test/**/*.ts', 'client/e2e/**/*.ts'],
     rules: {
       // Assertions on untyped JSON response bodies are the point of these tests.
       '@typescript-eslint/no-unsafe-member-access': 'off',

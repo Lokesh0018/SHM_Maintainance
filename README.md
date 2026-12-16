@@ -40,7 +40,7 @@ React 19 + TypeScript + Vite + Tailwind + shadcn/ui · Node.js 24 + Express 5 + 
 ### Prerequisites
 
 - Node.js 24 LTS (`.nvmrc`)
-- pnpm 11 (`corepack enable` or `npm i -g pnpm`)
+- npm 11 (bundled with Node.js 24)
 - MySQL 8.0+ running locally
 
 ### 1. Create the development databases (one time)
@@ -56,21 +56,21 @@ This creates `businessos_dev`, `businessos_test`, `businessos_shadow` and the `b
 ### 2. Install and configure
 
 ```bash
-pnpm install                                   # also generates the Prisma client
-cp apps/api/.env.example apps/api/.env         # then edit it (see below)
+npm install                                   # also generates the Prisma client
+cp server/.env.example server/.env              # then edit it (see below)
 ```
 
-In `apps/api/.env`:
+In `server/.env`:
 
 - Put the DB password into `DATABASE_URL`, `SHADOW_DATABASE_URL` and `TEST_DATABASE_URL` (URL-encode special characters).
 - Generate `CSRF_SECRET` and `DATA_ENCRYPTION_KEY` with the commands shown in the file.
 - Set `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NAME` and a temporary `BOOTSTRAP_ADMIN_PASSWORD` (12+ characters).
 
 ```bash
-pnpm --filter @businessos/api db:deploy        # apply checked-in migrations
-pnpm --filter @businessos/api db:seed          # permissions, roles, company row, Super Admin
-# now delete BOOTSTRAP_ADMIN_PASSWORD from apps/api/.env
-pnpm dev                                       # API :4000, background worker, web http://localhost:5173
+npm run db:deploy -w @businessos/server        # apply checked-in migrations
+npm run db:seed -w @businessos/server          # permissions, roles, company row, Super Admin
+# now delete BOOTSTRAP_ADMIN_PASSWORD from server/.env
+npm run dev                                       # API :4000, background worker, web http://localhost:5173
 ```
 
 Sign in at http://localhost:5173. You'll be asked to replace the temporary password, then you can turn on two-step verification under **Settings → Security**.
@@ -78,22 +78,30 @@ Sign in at http://localhost:5173. You'll be asked to replace the temporary passw
 ### 3. Quality checks
 
 ```bash
-pnpm check                 # format:check + lint + typecheck + unit tests
-pnpm test:integration      # API against the real MySQL test database (resets businessos_test)
-pnpm --filter @businessos/web exec playwright install chromium   # once
-pnpm test:e2e              # browser tests (desktop + mobile) on an isolated stack: API :4100 on the TEST DB, web :5174
-pnpm build                 # production builds
+npm run check                 # format:check + lint + typecheck + unit tests
+npm run test:integration      # API against the real MySQL test database (resets businessos_test)
+npm exec -w @businessos/client -- playwright install chromium   # once
+npm run test:e2e              # browser tests (desktop + mobile) on an isolated stack: API :4100 on the TEST DB, web :5174
+npm run build                 # production builds
 ```
 
 ## Repository layout
 
 ```
-apps/api         Express 5 API (Prisma 7, MySQL)       → see docs/API.md, docs/DATABASE.md
-apps/web         React 19 SPA (Vite, Tailwind, Radix)
-packages/shared  Zod contracts, money/date helpers, permissions (used by both)
-scripts/db       Database bootstrap scripts
-docs             Plan, architecture, accounting rules, security, status
+server/          Express 5 API and background worker (Prisma 7, MySQL)  → docs/API.md, docs/DATABASE.md
+  prisma/        schema, migrations, seed
+  src/modules/   one folder per feature (infrastructure, amc, marketing, training, sales, purchases, ...)
+  test/          unit and integration tests
+client/          React 19 SPA (Vite, Tailwind, Radix)
+  src/app/       router, navigation, app shell
+  src/features/  one folder per page area (dashboard, websites, clients, sales, packages, ...)
+  e2e/           Playwright browser tests
+shared/          Zod contracts, money/date helpers, permissions (used by server and client)
+scripts/         backup/restore and database bootstrap scripts
+docs/            architecture, accounting rules, security, deployment, status
 ```
+
+`npm run dev` starts the API (:4000), the worker and the web app (:5173) together with `concurrently`.
 
 ## Security
 

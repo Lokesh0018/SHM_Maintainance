@@ -8,9 +8,9 @@ Status: **Proposed (Phase 0)**. Folder structure and libraries are created in Ph
 
 ```
                     ┌──────────────────────────── VPS (Linux) ────────────────────────────┐
- Browser (admin) ──HTTPS──▶ Nginx ──▶ /            static SPA (apps/web build)          │
+ Browser (admin) ──HTTPS──▶ Nginx ──▶ /            static SPA (client build)          │
                     │         │                                                        │
-                    │         └──▶ /api/v1/*  ──▶ Node API process (apps/api, Express)  │
+                    │         └──▶ /api/v1/*  ──▶ Node API process (server, Express)  │
  Razorpay ─HTTPS webhook──▶ /api/v1/webhooks/razorpay ──┘        │                     │
                     │                                            ▼                     │
                     │                         MySQL 8 (127.0.0.1 only) ◀── Worker process │
@@ -32,7 +32,7 @@ Status: **Proposed (Phase 0)**. Folder structure and libraries are created in Ph
 | Concern             | Choice                                                                                        | Notes                                                                   |
 | ------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Runtime             | Node.js 24 LTS                                                                                | `.nvmrc`                                                                |
-| Monorepo            | pnpm workspaces                                                                               | No Turborepo unless build times warrant it                              |
+| Monorepo            | npm workspaces                                                                                | No Turborepo unless build times warrant it                              |
 | API framework       | Express 5                                                                                     | Native async error propagation                                          |
 | ORM / migrations    | Prisma (MySQL provider), `prisma migrate` with checked-in SQL migrations                      | Raw SQL migration steps for CHECK constraints and immutability triggers |
 | Validation          | Zod (shared between web and api)                                                              | Single source for request/response contracts                            |
@@ -115,7 +115,7 @@ Status: **Proposed (Phase 0)**. Folder structure and libraries are created in Ph
 │   └── db/                              # bootstrap SQL, backup/restore scripts
 ├── docs/
 ├── .env.example                         # per app, placeholders only
-└── pnpm-workspace.yaml
+└── package.json workspaces
 ```
 
 **Layering rule (API):** `routes → controller (parse/validate, map HTTP) → service (business rules, transactions) → repository (Prisma queries)`. Services in other modules **never** write journal entries directly. They call `ledger.postingService.post(tx, PostingRequest)`, which is the single place that writes to `journal_entries`/`journal_lines`.
@@ -129,7 +129,7 @@ Status: **Proposed (Phase 0)**. Folder structure and libraries are created in Ph
 ### 4.1 Money
 
 - DB: `DECIMAL(15,2)` amounts; `DECIMAL(7,4)` rates; `DECIMAL(12,3)` quantities.
-- Code: `Decimal` (decimal.js) only. A branded `Money` type in `packages/shared` with `add/sub/mul/round/isZero/compare`, constructed only from strings or `Decimal`.
+- Code: `Decimal` (decimal.js) only. A branded `Money` type in `shared` with `add/sub/mul/round/isZero/compare`, constructed only from strings or `Decimal`.
 - JSON: money is a string with exactly 2 decimals (`"12500.00"`). Zod schema `moneyString` validates `^-?\d{1,13}\.\d{2}$`.
 - UI: `formatINR()` uses `Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })` for display only (lakh/crore grouping); never used for computation. Financial tables use tabular numerals.
 - Totals shown in the UI come from the API, not client-side sums.
@@ -189,7 +189,7 @@ Status: **Proposed (Phase 0)**. Folder structure and libraries are created in Ph
 
 - `features/<module>` owns its API functions, query hooks, forms and pages. Pages compose; they don't fetch ad hoc.
 - A shared `DataTable` provides server-side pagination/sort/filter, column visibility (persisted to localStorage), row actions, CSV export of the current filter, skeletons and empty/error states.
-- Forms: RHF + the same Zod schemas from `packages/shared`; server validation errors are mapped back to fields.
+- Forms: RHF + the same Zod schemas from `shared`; server validation errors are mapped back to fields.
 - Filter and date-range state lives in URL search params so it persists and is shareable.
 
 ### 4.11 Design system (summary; tokens defined in Phase 1)
@@ -248,7 +248,7 @@ Config is loaded from environment variables only, validated by Zod at boot. Each
 | ADR | Decision                                                                                         | Status         |
 | --- | ------------------------------------------------------------------------------------------------ | -------------- |
 | 001 | Modular monolith with separate API and worker entry points                                       | Proposed       |
-| 002 | pnpm workspaces monorepo (`apps/api`, `apps/web`, `packages/shared`)                             | Proposed (D2)  |
+| 002 | npm workspaces monorepo (`server`, `client`, `shared`)                                           | Proposed (D2)  |
 | 003 | Ledger is the only financial source of truth; no stored balances                                 | Proposed       |
 | 004 | Decimal arithmetic + `DECIMAL(15,2)` + money as JSON strings                                     | Proposed       |
 | 005 | UUIDv7 `CHAR(36)` primary keys; separate human document numbers                                  | Proposed (A16) |

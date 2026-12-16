@@ -35,9 +35,9 @@ Symptoms: a "dead webhook event" notification, or Razorpay dashboard shows faile
 
 ## R3. Financial integrity check failed
 
-Symptom: critical notification "Integrity check failed: …" (daily `system.integrity` job), or `pnpm integrity` exits 1.
+Symptom: critical notification "Integrity check failed: …" (daily `system.integrity` job), or `npm run integrity -w @businessos/server` exits 1.
 
-1. Do **not** change data. Open Background jobs → Financial integrity (or run `pnpm --filter @businessos/api integrity` on the server) and note the failing check and IDs.
+1. Do **not** change data. Open Background jobs → Financial integrity (or run `npm run integrity -w @businessos/server` on the server) and note the failing check and IDs.
 2. Look up recent changes for those IDs in the audit log (Audit Logs).
 3. Typical causes: a manual database edit, a restore of a partial backup, or a code defect. Freeze posting for affected modules (remove the posting permission from roles) until understood.
 4. Fix via the app with a reversing entry approved by the accountant; if a defect, fix the code with a regression test first.
@@ -54,7 +54,7 @@ Use for data loss, corruption, or undoing a bad migration.
    ```bash
    # as root: CREATE DATABASE businessos_restore …; GRANT ALL ON businessos_restore.* TO 'businessos_migrate'@'127.0.0.1';
    sudo bash -c 'set -a; . /etc/businessos/admin.env; DATABASE_URL=$MIGRATE_DATABASE_URL      bash scripts/backup/restore.sh <folder> businessos_restore /var/lib/businessos/attachments_restore'
-   DATABASE_URL=mysql://…/businessos_restore pnpm --filter @businessos/api integrity
+   DATABASE_URL=mysql://…/businessos_restore npm run integrity -w @businessos/server
    ```
 5. When satisfied, either point `DATABASE_URL` at `businessos_restore` and swap the attachments directory, or restore over production the same way with target `businessos` and `PROTECTED_DB=businessos ALLOW_PROTECTED=yes`.
 6. `npx prisma migrate status` must report up to date; if the backup predates a release, deploy the matching release (R6).
@@ -69,7 +69,7 @@ Use for data loss, corruption, or undoing a bad migration.
    ```bash
    RESTORE_EXISTING=yes bash scripts/backup/restore.sh <folder> <new-database-name> <attachments-folder>
    ```
-5. Run `pnpm --filter @businessos/api integrity` against the new database.
+5. Run `npm run integrity -w @businessos/server` against the new database.
 6. Change `DATABASE_URL` in the Node.js environment variables to the new database.
 7. Upload the attachments to `~/businessos-data/attachments`.
 8. Remove the Remote MySQL rule and start the app.
@@ -83,7 +83,7 @@ Hostinger's own account backups (hPanel → Backups) can also restore the whole 
 Proves backups are usable. Record the date and results in IMPLEMENTATION_STATUS.md.
 
 1. Restore the latest nightly backup into `businessos_drill` (R4 step 4).
-2. Compare per-table row counts with production taken at the same time, and run `pnpm integrity` against the drill database — all checks must be OK.
+2. Compare per-table row counts with production taken at the same time, and run `npm run integrity -w @businessos/server` against the drill database — all checks must be OK.
 3. Open one attachment from the restored attachments directory.
 4. Time the whole drill (target: under 30 minutes) and drop `businessos_drill`.
 
@@ -116,9 +116,9 @@ BusinessOS has one Super Admin by design (decision A12), so there is no other ad
 - **Lost device and all recovery codes, or forgotten password:** on the server, as the app user:
 
   ```bash
-  cd /opt/businessos/current/apps/api
+  cd /opt/businessos/current/server
   read -rs RECOVERY_TEMP_PASSWORD && export RECOVERY_TEMP_PASSWORD   # typed, not echoed or stored in history
-  RECOVERY_EMAIL=owner@example.com RECOVERY_RESET_2FA=yes pnpm recover-account
+  RECOVERY_EMAIL=owner@example.com RECOVERY_RESET_2FA=yes npm run recover-account -w @businessos/server
   unset RECOVERY_TEMP_PASSWORD
   ```
 

@@ -2,25 +2,34 @@
   "name": "businessos",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@11.5.3",
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=24.0.0",
+    "npm": ">=11"
   },
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
   "scripts": {
-    "dev": "pnpm --parallel --filter @businessos/api --filter @businessos/web run \"/^dev(:worker)?$/\"",
-    "build": "pnpm -r build",
-    "typecheck": "pnpm -r typecheck",
+    "dev": "concurrently --kill-others-on-fail --names server,worker,client --prefix-colors blue,magenta,green \"npm run dev -w @businessos/server\" \"npm run dev:worker -w @businessos/server\" \"npm run dev -w @businessos/client\"",
+    "build": "npm run build --workspaces",
+    "start": "npm run start -w @businessos/server",
+    "typecheck": "npm run typecheck --workspaces",
     "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
     "lint:fix": "eslint . --cache --cache-location node_modules/.cache/eslint/ --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
-    "test": "pnpm -r test",
-    "test:integration": "pnpm --filter @businessos/api test:integration",
-    "test:e2e": "pnpm --filter @businessos/web test:e2e",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test"
+    "test": "npm run test --workspaces",
+    "test:integration": "npm run test:integration -w @businessos/server",
+    "test:e2e": "npm run test:e2e -w @businessos/client",
+    "db:deploy": "npm run db:deploy -w @businessos/server",
+    "db:seed": "npm run db:seed -w @businessos/server",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "concurrently": "^9.2.1",
     "eslint": "10.16.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-react-hooks": "7.1.1",
@@ -28,5 +37,8 @@
     "prettier": "3.10.2",
     "typescript": "6.0.3",
     "typescript-eslint": "8.75.0"
+  },
+  "overrides": {
+    "effect": ">=3.22.1 <4"
   }
 }

@@ -1,6 +1,5 @@
 # Dependencies
 node_modules/
-.pnpm-store/
 
 # Builds
 dist/
@@ -39,5 +38,5 @@ Thumbs.db
 *.local.sql
 
 # Prisma generated client (regenerated on install/build)
-apps/api/src/generated/
+server/src/generated/
 backups/

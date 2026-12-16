@@ -113,8 +113,8 @@ Status: **Threat model and planned controls (Phase 0).** Each control is marked 
 - Separate DB users: `businessos_app` (DML only), `businessos_migrate` (DDL, used only by deploys and restores), `businessos_backup` (read + lock). Grants and env files: DEPLOYMENT.md §2–3. Verified 2026-12-13: the app runs and passes all tests with DML only, and cannot alter the schema or drop the immutability triggers.
 - **Dev note:** the local MySQL currently listens on `0.0.0.0:3306`. Acceptable on a firewalled workstation; consider `bind-address=127.0.0.1` in `my.ini`.
 - Nightly backups with checksums and retention, off-server copy via `BACKUP_UPLOAD_CMD` (D14); restore drill passed in development 2026-12-13 (RUNBOOKS.md R4–R5). `DATA_ENCRYPTION_KEY` is kept out of backups and stored separately.
-- Dependency audit (`pnpm audit`, lockfile committed): clean on 2026-12-13 after overrides for `effect` and `minimatch`.
-- Account recovery for the single admin only from a server shell (`pnpm recover-account`): ends sessions, forces a new password and two-factor, audited.
+- Dependency audit (`npm audit`, lockfile committed): clean on 2026-12-13 after overrides for `effect` and `minimatch`.
+- Account recovery for the single admin only from a server shell (`npm run recover-account -w @businessos/server`): ends sessions, forces a new password and two-factor, audited.
 - Daily financial integrity checks raise a critical alert on any failure.
 
 ## 4. Privacy
@@ -132,5 +132,5 @@ Status: **Threat model and planned controls (Phase 0).** Each control is marked 
 - [x] Webhook tests: bad signature, replay, duplicate, out-of-order, oversized body
 - [x] Upload tests: type spoofing, oversize, path traversal in filename, unauthorized download
 - [x] Secret scan of the repository history
-- [x] `pnpm audit` with no unresolved high/critical issues
+- [x] `npm audit` with no unresolved high/critical issues
 - [ ] Headers verified (CSP, HSTS, etc.) on staging

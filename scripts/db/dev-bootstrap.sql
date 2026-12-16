@@ -4,7 +4,7 @@
 -- 1. Copy this file to  scripts/db/dev-bootstrap.local.sql  (git-ignored).
 -- 2. In the copy, replace CHANGE_ME_DEV_PASSWORD with a strong password.
 -- 3. Run:  "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p < scripts/db/dev-bootstrap.local.sql
--- 4. Put the same password in apps/api/.env (DATABASE_URL, SHADOW_DATABASE_URL, TEST_DATABASE_URL).
+-- 4. Put the same password in server/.env (DATABASE_URL, SHADOW_DATABASE_URL, TEST_DATABASE_URL).
 --
 -- Never commit the copy that contains the real password.
 -- This script is for DEVELOPMENT ONLY. Production users and grants are defined in docs/DEPLOYMENT.md (Phase 9).

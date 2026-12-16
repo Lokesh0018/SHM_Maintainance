@@ -1,7 +1,7 @@
 # BusinessOS — API
 
 - Base path: `/api/v1` (same origin as the web app; Vite proxies it in development, Nginx in production).
-- OpenAPI 3.1: generated from the route registry; snapshot in [`docs/openapi.json`](openapi.json) (`pnpm --filter @businessos/api openapi`). Live at `/api/v1/openapi.json` and Swagger UI at `/api/v1/docs` **outside production only**.
+- OpenAPI 3.1: generated from the route registry; snapshot in [`docs/openapi.json`](openapi.json) (`npm run openapi -w @businessos/server`). Live at `/api/v1/openapi.json` and Swagger UI at `/api/v1/docs` **outside production only**.
 
 ## Conventions
 
@@ -37,7 +37,7 @@
 
 ## Defining routes
 
-Routes are declared with `defineRoute()` (`apps/api/src/http/route.ts`) with an explicit `access` rule:
+Routes are declared with `defineRoute()` (`server/src/http/route.ts`) with an explicit `access` rule:
 `public` (allow-listed in `src/routes.ts`), `session`, or `permission`. The middleware chain (rate limit → access → CSRF → Zod validation → handler → envelope) is generated from the declaration, and a unit test fails if any non-allow-listed route is public or answers anonymous requests with anything but 401.
 
 > **Removed 2026-12-16 (owner decision):** the sales pipeline (`/crm/*`), employees and payroll (`/hr/*`), software subscriptions (`/software-subscriptions*`), industrial projects (`/project-types*`, `/projects*`), manual journals, periods, account editing, trial balance and general ledger (`/ledger/*` except `GET /ledger/accounts` and `GET /ledger/verticals`), transfers, statement lines, reconciliation and statement import, the profit and loss, cash, balance sheet, cash-flow, renewal-forecast and salary-summary reports, `/system/integrity`, `/system/jobs/status`, `/system/jobs/:name/run` and `/audit-logs`. The background jobs (including the daily integrity check) still run in the worker. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#modules-removed-2026-12-16).

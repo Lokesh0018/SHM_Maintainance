@@ -3,19 +3,19 @@
 # with SHA-256 checksums and retention. Credentials go through a 0600 options file, never argv/logs.
 #
 # Environment (defaults suit the API's .env):
-#   API_ENV_FILE     path to the API .env holding DATABASE_URL       (default apps/api/.env)
+#   API_ENV_FILE     path to the API .env holding DATABASE_URL       (default server/.env)
 #   BACKUP_DATABASE_URL optional read-only backup user; else DATABASE_URL is used
 #   BACKUP_DIR       where backups are written                       (default ./backups)
-#   ATTACHMENTS_DIR  private attachment storage to archive           (default apps/api/storage/attachments)
+#   ATTACHMENTS_DIR  private attachment storage to archive           (default server/storage/attachments)
 #   RETENTION_DAYS   delete local backups older than this            (default 14)
 #   MYSQLDUMP        mysqldump binary                                (default: on PATH)
 #   BACKUP_UPLOAD_CMD optional command run with the backup folder as $1 (off-site copy, D14)
 set -euo pipefail
 umask 077
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-API_ENV_FILE=${API_ENV_FILE:-$ROOT/apps/api/.env}
+API_ENV_FILE=${API_ENV_FILE:-$ROOT/server/.env}
 BACKUP_DIR=${BACKUP_DIR:-$ROOT/backups}
-ATTACHMENTS_DIR=${ATTACHMENTS_DIR:-$ROOT/apps/api/storage/attachments}
+ATTACHMENTS_DIR=${ATTACHMENTS_DIR:-$ROOT/server/storage/attachments}
 RETENTION_DAYS=${RETENTION_DAYS:-14}
 MYSQLDUMP=${MYSQLDUMP:-mysqldump}
 
