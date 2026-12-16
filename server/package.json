@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "postinstall": "prisma generate",
-    "dev": "tsx watch --conditions=@businessos/source --env-file-if-exists=.env src/server.ts",
+    "dev": "node --watch --import tsx --conditions=@businessos/source --env-file-if-exists=.env src/server.ts",
     "build": "prisma generate && tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=.env dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -18,7 +18,7 @@
     "db:seed": "tsx --conditions=@businessos/source --env-file-if-exists=.env prisma/seed.ts",
     "openapi": "tsx --conditions=@businessos/source src/openapi/write.ts",
     "e2e:server": "tsx --conditions=@businessos/source test/e2e-server.ts",
-    "dev:worker": "tsx watch --conditions=@businessos/source --env-file-if-exists=.env src/worker.ts",
+    "dev:worker": "node --watch --import tsx --conditions=@businessos/source --env-file-if-exists=.env src/worker.ts",
     "start:worker": "node --env-file-if-exists=.env dist/worker.js",
     "integrity": "tsx --conditions=@businessos/source --env-file-if-exists=.env src/scripts/integrity-cli.ts",
     "recover-account": "tsx --conditions=@businessos/source --env-file-if-exists=.env src/scripts/recover-account.ts"
