@@ -34,36 +34,40 @@ export function SidebarNav({
               ))}
             {items.map((item) => (
               <Tooltip key={item.to} content={item.label} disabled={!collapsed}>
-                <NavLink
-                  to={item.to}
-                  end={item.end ?? false}
-                  onClick={onNavigate}
-                  aria-label={collapsed ? item.label : undefined}
-                  className={({ isActive }) =>
-                    cn(
-                      'group flex h-11 items-center gap-3 rounded-full px-4 text-[13.5px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                      collapsed && 'justify-center px-0',
-                      isActive
-                        ? 'bg-deep text-white shadow-[0_10px_22px_-10px_rgb(29_79_145/0.8)]'
-                        : 'text-muted-foreground hover:bg-white hover:text-foreground hover:shadow-[0_1px_3px_rgb(15_23_42/0.06)]',
-                    )
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      <item.icon
-                        className={cn(
-                          'size-[18px] shrink-0',
-                          isActive
-                            ? 'text-white'
-                            : 'text-muted-foreground group-hover:text-primary',
-                        )}
-                        aria-hidden
-                      />
-                      {!collapsed && <span className="truncate">{item.label}</span>}
-                    </>
-                  )}
-                </NavLink>
+                {/* The tooltip trigger merges props into its child; a wrapper keeps NavLink's
+                    active-state className function intact when the sidebar is collapsed. */}
+                <div className={cn(collapsed && 'flex justify-center')}>
+                  <NavLink
+                    to={item.to}
+                    end={item.end ?? false}
+                    onClick={onNavigate}
+                    aria-label={collapsed ? item.label : undefined}
+                    className={({ isActive }) =>
+                      cn(
+                        'group flex h-11 items-center gap-3 rounded-full px-4 text-[13.5px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                        collapsed && 'size-11 justify-center px-0',
+                        isActive
+                          ? 'bg-deep text-white shadow-[0_10px_22px_-10px_rgb(29_79_145/0.8)]'
+                          : 'text-muted-foreground hover:bg-white hover:text-foreground hover:shadow-[0_1px_3px_rgb(15_23_42/0.06)]',
+                      )
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <item.icon
+                          className={cn(
+                            'size-[18px] shrink-0',
+                            isActive
+                              ? 'text-white'
+                              : 'text-muted-foreground group-hover:text-primary',
+                          )}
+                          aria-hidden
+                        />
+                        {!collapsed && <span className="truncate">{item.label}</span>}
+                      </>
+                    )}
+                  </NavLink>
+                </div>
               </Tooltip>
             ))}
           </div>
