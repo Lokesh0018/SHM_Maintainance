@@ -52,7 +52,7 @@ export function PeriodPicker({
       <div
         role="group"
         aria-label="Period"
-        className="flex flex-wrap rounded-md border bg-surface-raised p-0.5"
+        className="flex flex-wrap gap-0.5 rounded-full bg-white/80 p-1 shadow-[0_1px_2px_rgb(15_23_42/0.05)] ring-1 ring-white"
       >
         {PERIOD_PRESETS.map((p) => (
           <button
@@ -61,9 +61,9 @@ export function PeriodPicker({
             aria-pressed={preset === p}
             onClick={() => onChange(p, p === 'custom' ? range : presetRange(p))}
             className={cn(
-              'rounded px-2.5 py-1 text-[13px] font-medium transition-colors',
+              'cursor-pointer rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
               preset === p
-                ? 'bg-navy text-white'
+                ? 'bg-[#1d4f91] text-white shadow-sm'
                 : 'text-muted-foreground hover:bg-muted hover:text-foreground',
             )}
           >
@@ -76,7 +76,7 @@ export function PeriodPicker({
           <Input
             aria-label="From"
             type="date"
-            className="h-8 w-38"
+            className="h-9 w-38 rounded-full"
             value={range.from}
             max={range.to}
             onChange={(e) =>
@@ -87,7 +87,7 @@ export function PeriodPicker({
           <Input
             aria-label="To"
             type="date"
-            className="h-8 w-38"
+            className="h-9 w-38 rounded-full"
             value={range.to}
             min={range.from}
             onChange={(e) => e.target.value && onChange('custom', { ...range, to: e.target.value })}
