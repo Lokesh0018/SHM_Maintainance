@@ -1,6 +1,7 @@
 import {
   type AssetType,
   type BillingCycle,
+  type DomainDto,
   type WebsitePortfolioDto,
   type WebsitePortfolioResponse,
 } from '@businessos/shared';
@@ -19,7 +20,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { Money } from '@/components/finance/money';
 import { ErrorState } from '@/components/states';
@@ -131,29 +132,118 @@ function hostOf(url: string | null): string | null {
   }
 }
 
-/**
- * Subdomains: host names seen on websites and SSL certificates that sit under a registered domain
- * (www. excluded). Maps each registered domain to its subdomains.
- */
-function subdomainIndex(sites: WebsitePortfolioDto[]): Map<string, string[]> {
-  const domains = sites.flatMap((w) => w.domains.map((d) => d.name.toLowerCase()));
-  const hosts = new Set<string>();
-  for (const w of sites) {
-    const h = hostOf(w.primaryUrl);
-    if (h) hosts.add(h);
-    for (const c of w.ssl) hosts.add(c.commonName.toLowerCase());
-  }
-  const index = new Map<string, string[]>();
-  for (const d of domains) {
-    const subs = [...hosts]
-      .filter((h) => h.endsWith(`.${d}`) && h !== `www.${d}`)
-      .sort((a, b) => a.localeCompare(b));
-    index.set(d, subs);
-  }
-  return index;
+/** Second-level labels under country domains (example.co.in → registrable part has 3 labels). */
+const SECOND_LEVEL = new Set([
+  'co',
+  'com',
+  'net',
+  'org',
+  'gov',
+  'ac',
+  'edu',
+  'nic',
+  'res',
+  'gen',
+  'firm',
+  'ind',
+]);
+
+/** Registrable root of a host: founder.sabsn.com → sabsn.com, www.x.co.in → x.co.in. */
+export function rootOf(host: string): string {
+  const parts = host
+    .toLowerCase()
+    .replace(/^www\./, '')
+    .split('.');
+  if (parts.length <= 2) return parts.join('.');
+  const tld = parts[parts.length - 1] ?? '';
+  const sld = parts[parts.length - 2] ?? '';
+  const n = tld.length === 2 && SECOND_LEVEL.has(sld) ? 3 : 2;
+  return parts.slice(-n).join('.');
 }
 
-const SITE_PAGE = 12;
+function siteHost(w: WebsitePortfolioDto): string {
+  return (
+    hostOf(w.primaryUrl) ??
+    w.domains[0]?.name ??
+    w.ssl[0]?.commonName.toLowerCase() ??
+    w.name.toLowerCase()
+  ).replace(/^www\./, '');
+}
+
+/** A registered domain with every website under it (the main site and its subdomains). */
+interface Family {
+  root: string;
+  /** Registered domains in this family (grouped by their own name, not by the site they sit on). */
+  domains: DomainDto[];
+  /** Every renewable item in the family: its domains plus the sites' hosting, SSL and servers. */
+  rows: AssetRow[];
+  main: WebsitePortfolioDto | null;
+  subs: WebsitePortfolioDto[];
+  sites: WebsitePortfolioDto[];
+  clients: { id: string; name: string }[];
+  /** Yearly cost in paise, summed from the server-computed per-website figures. */
+  annualPaise: number;
+  soonest: number | null;
+}
+
+const paise = (amount: string) => Math.round(Number(amount) * 100);
+
+export function buildFamilies(sites: WebsitePortfolioDto[]): Family[] {
+  // A site joins the registered domain it sits under (longest match); otherwise its name-based root.
+  const registered = [
+    ...new Set(sites.flatMap((w) => w.domains.map((d) => d.name.toLowerCase()))),
+  ].sort((a, b) => b.length - a.length);
+  const familyOf = (host: string) =>
+    registered.find((r) => host === r || host.endsWith(`.${r}`)) ?? rootOf(host);
+  const map = new Map<string, WebsitePortfolioDto[]>();
+  const domainMap = new Map<string, DomainDto[]>();
+  const domainRows = new Map<string, AssetRow[]>();
+  for (const w of sites) {
+    const root = familyOf(siteHost(w));
+    map.set(root, [...(map.get(root) ?? []), w]);
+    for (const d of w.domains) {
+      const key = familyOf(d.name.toLowerCase());
+      domainMap.set(key, [...(domainMap.get(key) ?? []), d]);
+      const row = assetRows(w).find((r) => r.key === `D-${d.id}`);
+      if (row) domainRows.set(key, [...(domainRows.get(key) ?? []), row]);
+      if (!map.has(key)) map.set(key, []);
+    }
+  }
+  const families = [...map.entries()].map(([root, list]): Family => {
+    const main = list.find((w) => siteHost(w) === root) ?? null;
+    const subs = list
+      .filter((w) => w !== main)
+      .sort((a, b) => siteHost(a).localeCompare(siteHost(b)));
+    const clients = [
+      ...new Map(
+        list.flatMap((w) => (w.client ? [[w.client.id, w.client] as const] : [])),
+      ).values(),
+    ];
+    const rows = [
+      ...(domainRows.get(root) ?? []),
+      ...list.flatMap(assetRows).filter((r) => r.type !== 'DOMAIN'),
+    ];
+    const days = rows
+      .filter((r) => r.status === 'ACTIVE' && r.daysLeft !== null)
+      .map((r) => r.daysLeft ?? 0);
+    return {
+      root,
+      domains: domainMap.get(root) ?? [],
+      rows,
+      main,
+      subs,
+      sites: main ? [main, ...subs] : subs,
+      clients,
+      annualPaise: list.reduce((sum, w) => sum + paise(w.annualCost), 0),
+      soonest: days.length ? Math.min(...days) : null,
+    };
+  });
+  return families.sort(
+    (a, b) => (a.soonest ?? 99_999) - (b.soonest ?? 99_999) || a.root.localeCompare(b.root),
+  );
+}
+
+const FAMILY_PAGE = 10;
 const ROW_PAGE = 25;
 
 type Filter = 'all' | 'due' | 'expired' | 'manual';
@@ -181,29 +271,30 @@ export function WebsitesOverviewPage() {
   });
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
-  const [showAllSites, setShowAllSites] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   const sites = useMemo(() => q.data?.websites ?? [], [q.data]);
-  const subs = useMemo(() => subdomainIndex(sites), [sites]);
+  const families = useMemo(() => buildFamilies(sites), [sites]);
   const needle = search.trim().toLowerCase();
-  const visibleSites = sites.filter((w) => {
-    const rows = assetRows(w).filter((r) => matchesFilter(r, filter));
-    if (filter !== 'all' && rows.length === 0) return false;
+  const visible = families.filter((f) => {
+    const rows = f.rows;
+    if (filter !== 'all' && !rows.some((r) => matchesFilter(r, filter))) return false;
     if (!needle) return true;
     const hay = [
-      w.name,
-      w.primaryUrl ?? '',
-      w.client?.name ?? '',
-      ...assetRows(w).map((r) => r.name),
+      f.root,
+      ...f.clients.map((c) => c.name),
+      ...f.sites.flatMap((w) => [w.name, siteHost(w)]),
+      ...rows.map((r) => r.name),
     ]
       .join(' ')
       .toLowerCase();
     return hay.includes(needle);
   });
-  const schedule = visibleSites
-    .flatMap(assetRows)
+  const schedule = visible
+    .flatMap((f) => f.rows)
     .filter((r) => matchesFilter(r, filter))
     .sort((a, b) => (a.daysLeft ?? 99_999) - (b.daysLeft ?? 99_999));
+  const subdomainCount = families.reduce((n, f) => n + f.subs.length, 0);
 
   return (
     <div className="flex flex-col gap-5">
@@ -235,7 +326,7 @@ export function WebsitesOverviewPage() {
         </Tile>
       ) : (
         <>
-          <Summary data={q.data} subdomainCount={[...subs.values()].flat().length} />
+          <Summary data={q.data} families={families.length} subdomainCount={subdomainCount} />
 
           <div className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-surface-raised p-3 shadow-xs md:flex-row md:items-center md:justify-between">
             <div className="relative md:w-80">
@@ -272,7 +363,7 @@ export function WebsitesOverviewPage() {
             </div>
           </div>
 
-          {visibleSites.length === 0 ? (
+          {visible.length === 0 ? (
             <Tile>
               <div className="py-12 text-center">
                 <Globe className="mx-auto size-8 text-muted-foreground" aria-hidden />
@@ -288,18 +379,21 @@ export function WebsitesOverviewPage() {
             </Tile>
           ) : (
             <>
-              <section aria-label="Websites" className="grid gap-5 xl:grid-cols-2">
-                {(showAllSites ? visibleSites : visibleSites.slice(0, SITE_PAGE)).map((w) => (
-                  <WebsiteCard key={w.id} w={w} subs={subs} filter={filter} />
+              <section
+                aria-label="Domains and their websites"
+                className="columns-1 gap-5 xl:columns-2 [&>*]:mb-5"
+              >
+                {(showAll ? visible : visible.slice(0, FAMILY_PAGE)).map((f) => (
+                  <FamilyCard key={f.root} f={f} />
                 ))}
               </section>
-              {!showAllSites && visibleSites.length > SITE_PAGE && (
+              {!showAll && visible.length > FAMILY_PAGE && (
                 <Button
                   variant="secondary"
-                  className="mx-auto cursor-pointer"
-                  onClick={() => setShowAllSites(true)}
+                  className="mx-auto -mt-2 cursor-pointer"
+                  onClick={() => setShowAll(true)}
                 >
-                  Show all {visibleSites.length} websites
+                  Show all {visible.length} domains
                 </Button>
               )}
               <RenewalSchedule rows={schedule} />
@@ -315,9 +409,11 @@ export function WebsitesOverviewPage() {
 
 function Summary({
   data,
+  families,
   subdomainCount,
 }: {
   data: WebsitePortfolioResponse;
+  families: number;
   subdomainCount: number;
 }) {
   const s = data.summary;
@@ -340,9 +436,9 @@ function Summary({
       </div>
       <SummaryCard
         icon={Globe}
-        label="Websites"
-        value={String(s.websites)}
-        caption={`${String(s.domains)} domains · ${String(subdomainCount)} subdomains`}
+        label="Domains"
+        value={String(families)}
+        caption={`${String(s.websites)} websites · ${String(subdomainCount)} subdomains`}
       />
       <SummaryCard
         icon={CalendarClock}
@@ -409,156 +505,279 @@ function SummaryCard({
   );
 }
 
-// ── Website card ────────────────────────────────────────────────────────────
+// ── Domain family card ─────────────────────────────────────────────────────
 
-function WebsiteCard({
-  w,
-  subs,
-  filter,
-}: {
-  w: WebsitePortfolioDto;
-  subs: Map<string, string[]>;
-  filter: Filter;
-}) {
-  const host = hostOf(w.primaryUrl);
-  const parent = host
-    ? [...subs.entries()].find(([, list]) => list.includes(host))?.[0]
-    : undefined;
-  const rows = assetRows(w).filter((r) => matchesFilter(r, filter));
-  const byType = (t: AssetType) => rows.filter((r) => r.type === t);
+function FamilyCard({ f }: { f: Family }) {
+  const domains = f.domains;
+  const hosting = f.sites.flatMap((w) => w.hosting);
+  const servers = f.sites.flatMap((w) => w.servers);
   return (
-    <article className="flex flex-col rounded-2xl border border-border/70 bg-surface-raised shadow-[0_1px_2px_rgb(15_23_42/0.04),0_8px_24px_-12px_rgb(15_23_42/0.10)]">
-      <header className="flex items-start gap-3 border-b border-border/70 p-5">
+    <article className="break-inside-avoid overflow-hidden rounded-2xl border border-border/70 bg-surface-raised shadow-[0_1px_2px_rgb(15_23_42/0.04),0_8px_24px_-12px_rgb(15_23_42/0.10)]">
+      <header className="flex items-start gap-3 bg-[linear-gradient(180deg,var(--primary-soft),transparent)] p-5">
         <span
-          className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"
+          className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary text-white shadow-sm"
           aria-hidden
         >
           <Globe className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-base font-semibold">
-            <Link
-              to={`/infrastructure/websites/${w.id}`}
+          <h2 className="truncate text-lg font-semibold tracking-tight">
+            <a
+              href={`https://${f.root}/`}
+              target="_blank"
+              rel="noreferrer noopener"
               className="cursor-pointer hover:text-primary hover:underline"
             >
-              {w.name}
-            </Link>
+              {f.root}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
           </h2>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            {w.client && (
+          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            {f.clients.slice(0, 3).map((c) => (
               <Link
-                to={`/clients/${w.client.id}`}
-                className="hover:text-foreground hover:underline"
+                key={c.id}
+                to={`/clients/${c.id}`}
+                className="rounded-full border border-border bg-surface-raised px-2 py-0.5 font-medium text-foreground hover:border-primary hover:text-primary"
               >
-                {w.client.name}
+                {c.name}
               </Link>
+            ))}
+            {f.clients.length > 3 && (
+              <span className="rounded-full bg-muted px-2 py-0.5 font-medium">
+                +{f.clients.length - 3} more
+              </span>
             )}
-            {w.primaryUrl && (
-              <a
-                href={w.primaryUrl}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="inline-flex items-center gap-1 text-primary hover:underline"
-              >
-                {host ?? w.primaryUrl}
-                <ExternalLink className="size-3" aria-hidden />
-                <span className="sr-only">(opens in a new tab)</span>
-              </a>
-            )}
-            {w.techStack && <span>· {w.techStack}</span>}
+            <span>
+              {f.sites.length === 0
+                ? 'Domain only'
+                : `${String(f.sites.length)} ${f.sites.length === 1 ? 'site' : 'sites'}`}
+              {f.subs.length > 0 &&
+                ` · ${String(f.subs.length)} ${f.subs.length === 1 ? 'subdomain' : 'subdomains'}`}
+            </span>
           </p>
-          {parent && (
-            <Badge tone="info" className="mt-2">
-              Subdomain of {parent}
-            </Badge>
-          )}
         </div>
         <div className="shrink-0 text-right">
           <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Per year</p>
           <p className="num text-base font-semibold">
-            {w.annualCost === '0.00' ? '—' : formatINR(w.annualCost)}
+            {f.annualPaise === 0 ? '—' : formatINR((f.annualPaise / 100).toFixed(2))}
           </p>
         </div>
       </header>
 
-      <div className="flex flex-col gap-4 p-5">
-        {(['DOMAIN', 'HOSTING', 'SERVER', 'SSL'] as const).map((t) => {
-          const list = byType(t);
-          if (list.length === 0) return null;
-          return (
-            <AssetGroup key={t} type={t}>
-              {list.map((r) => (
-                <AssetLine key={r.key} r={r}>
-                  {t === 'DOMAIN' && (subs.get(r.name)?.length ?? 0) > 0 && (
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {subs.get(r.name)?.map((s) => (
-                        <span
-                          key={s}
-                          className="rounded-full border border-border bg-surface px-2 py-0.5 font-mono text-[11px] text-muted-foreground"
-                        >
-                          {s}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </AssetLine>
-              ))}
-            </AssetGroup>
-          );
-        })}
-        {rows.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            No domains, hosting, SSL or servers recorded yet.
-          </p>
+      <div className="flex flex-col gap-2 px-5">
+        {domains.length === 0 ? (
+          <ServiceStrip icon={Globe} title="Domain registration" detail="Not recorded yet" muted />
+        ) : (
+          domains.map((d) => (
+            <ServiceStrip
+              key={d.id}
+              icon={Globe}
+              title={d.name}
+              detail={[
+                d.registrar ? `Registrar: ${d.registrar}` : null,
+                `Expires ${formatDate(d.expiresOn ?? '')}`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              price={d.renewalCost}
+              suffix="/ year"
+              daysLeft={d.daysLeft}
+              status={d.status}
+              auto={d.autoRenew}
+            />
+          ))
         )}
+        {hosting.map((h) => (
+          <ServiceStrip
+            key={h.id}
+            icon={HardDrive}
+            title={h.plan ? `${h.provider} · ${h.plan}` : h.provider}
+            detail={`Hosting · expires ${formatDate(h.expiresOn ?? '')}`}
+            price={h.cost}
+            suffix={CYCLE_SUFFIX[h.billingCycle]}
+            daysLeft={h.daysLeft}
+            status={h.status}
+            auto={h.autoRenew}
+          />
+        ))}
+        {servers.map((v) => (
+          <ServiceStrip
+            key={v.id}
+            icon={Server}
+            title={v.name}
+            detail={[v.provider, v.plan, v.region].filter(Boolean).join(' · ')}
+            price={v.cost}
+            suffix={CYCLE_SUFFIX[v.billingCycle]}
+            daysLeft={v.daysLeft}
+            status={v.status}
+            auto={v.autoRenew}
+          />
+        ))}
       </div>
+
+      {f.sites.length === 0 ? (
+        <p className="px-5 pb-5 pt-4 text-sm text-muted-foreground">
+          No website on this domain yet.
+        </p>
+      ) : (
+        <section aria-label={`Sites under ${f.root}`} className="p-5 pt-4">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Sites
+          </h3>
+          <ul className="flex flex-col">
+            {f.main ? (
+              <SiteRow w={f.main} root={f.root} />
+            ) : (
+              <li className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted-foreground">
+                <Globe className="size-4" aria-hidden /> {f.root}
+                <span className="text-xs">(no main site recorded)</span>
+              </li>
+            )}
+            {f.subs.length > 0 && (
+              <li>
+                <ul className="ml-5 border-l-2 border-border/80 pl-3">
+                  {f.subs.map((w) => (
+                    <SiteRow key={w.id} w={w} root={f.root} sub />
+                  ))}
+                </ul>
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
     </article>
   );
 }
 
-function AssetGroup({ type, children }: { type: AssetType; children: ReactNode }) {
-  const { label, icon: Icon } = TYPE_META[type];
+function ServiceStrip({
+  icon: Icon,
+  title,
+  detail,
+  price,
+  suffix,
+  daysLeft,
+  status,
+  auto,
+  muted = false,
+}: {
+  icon: LucideIcon;
+  title: string;
+  detail: string;
+  price?: string | null;
+  suffix?: string;
+  daysLeft?: number | null;
+  status?: 'ACTIVE' | 'CANCELLED';
+  auto?: boolean;
+  muted?: boolean;
+}) {
   return (
-    <section aria-label={label}>
-      <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        <Icon className="size-3.5" aria-hidden />{' '}
-        {label === 'SSL' ? 'SSL certificates' : `${label}s`}
-      </h3>
-      <ul className="flex flex-col gap-2">{children}</ul>
-    </section>
-  );
-}
-
-function AssetLine({ r, children }: { r: AssetRow; children?: ReactNode }) {
-  return (
-    <li className="rounded-xl bg-surface px-3.5 py-3">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{r.name}</p>
-          <p className="text-xs text-muted-foreground">
-            {[r.detail, r.expiresOn ? `Expires ${formatDate(r.expiresOn)}` : 'No expiry']
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-        </div>
+    <div
+      className={cn(
+        'flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-3.5 py-3',
+        muted ? 'border border-dashed border-border' : 'bg-surface',
+      )}
+    >
+      <span
+        className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-raised text-primary shadow-xs"
+        aria-hidden
+      >
+        <Icon className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className={cn('truncate text-sm font-medium', muted && 'text-muted-foreground')}>
+          {title}
+        </p>
+        <p className="truncate text-xs text-muted-foreground">{detail}</p>
+      </div>
+      {!muted && (
         <div className="flex shrink-0 flex-col items-end gap-1">
-          <ExpiryBadge daysLeft={r.daysLeft} status={r.status} />
+          <ExpiryBadge daysLeft={daysLeft ?? null} status={status ?? 'ACTIVE'} />
           <span className="flex items-center gap-2 text-xs">
-            <RenewalMode auto={r.autoRenew} />
-            {r.price ? (
+            {auto !== undefined && <RenewalMode auto={auto} />}
+            {price ? (
               <span className="num font-semibold">
-                {formatINR(r.price)}{' '}
-                <span className="font-normal text-muted-foreground">{r.priceSuffix}</span>
+                {formatINR(price)}{' '}
+                <span className="font-normal text-muted-foreground">{suffix}</span>
               </span>
             ) : (
-              <span className="text-muted-foreground">
-                {r.type === 'SSL' ? 'Free' : 'No price'}
-              </span>
+              <span className="text-muted-foreground">No price</span>
             )}
           </span>
         </div>
+      )}
+    </div>
+  );
+}
+
+function SiteRow({
+  w,
+  root,
+  sub = false,
+}: {
+  w: WebsitePortfolioDto;
+  root: string;
+  sub?: boolean;
+}) {
+  const host = siteHost(w);
+  const label = sub ? host.slice(0, -(root.length + 1)) : null;
+  const cert = [...w.ssl]
+    .filter((c) => c.status === 'ACTIVE')
+    .sort((a, b) => (a.daysLeft ?? 99_999) - (b.daysLeft ?? 99_999))[0];
+  return (
+    <li className="relative">
+      {sub && <span className="absolute -left-3 top-1/2 h-0.5 w-3 bg-border/80" aria-hidden />}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl px-3 py-2.5 transition-colors duration-200 hover:bg-surface">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2 text-sm">
+            <span className="truncate font-mono font-medium">
+              {sub ? (
+                <>
+                  <span className="text-primary">{label}</span>
+                  <span className="text-muted-foreground">.{root}</span>
+                </>
+              ) : (
+                host
+              )}
+            </span>
+            {w.environment !== 'PRODUCTION' && (
+              <Badge tone="info">{w.environment === 'STAGING' ? 'Staging' : 'Dev'}</Badge>
+            )}
+            {!sub && <Badge>Main site</Badge>}
+          </p>
+          <p className="truncate text-xs text-muted-foreground">
+            <Link
+              to={`/infrastructure/websites/${w.id}`}
+              className="hover:text-foreground hover:underline"
+            >
+              {w.name}
+            </Link>
+            {w.techStack ? ` · ${w.techStack}` : ''}
+            {w.client && sub ? ` · ${w.client.name}` : ''}
+          </p>
+        </div>
+        <span className="flex items-center gap-2">
+          {cert ? (
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Lock className="size-3" aria-hidden />
+              <span className="sr-only">SSL</span>
+              <ExpiryBadge daysLeft={cert.daysLeft} status={cert.status} />
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">No SSL recorded</span>
+          )}
+          {w.primaryUrl && (
+            <a
+              href={w.primaryUrl}
+              target="_blank"
+              rel="noreferrer noopener"
+              aria-label={`Open ${host} in a new tab`}
+              className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors duration-200 hover:bg-primary-soft hover:text-primary"
+            >
+              <ExternalLink className="size-4" aria-hidden />
+            </a>
+          )}
+        </span>
       </div>
-      {children}
     </li>
   );
 }

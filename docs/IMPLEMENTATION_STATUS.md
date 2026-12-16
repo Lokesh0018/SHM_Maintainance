@@ -59,7 +59,7 @@ Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLA
 - **Websites page (2026-12-15):** a new page at `/websites`, second in the menu after Dashboard. ("Websites" under Websites & Infrastructure is now "Manage Websites".)
   - Data: `GET /infrastructure/portfolio` returns every website with its domains, hosting, SSL and servers (never server credentials), plus server-computed totals: yearly running cost per website and overall (monthly ×12, quarterly ×4, biennial ÷2; one-time excluded), renewals due in 30 days and their cost, expired, and manual renewals.
   - Page: summary cards; search; filters (All, Due in 30 days, Expired, Manual renewal); one card per website listing its domains with subdomains, hosting, servers and SSL, each with price per cycle, expiry, days-left badge and renewal mode; and a renewal schedule, soonest first.
-  - Subdomains are host names from website addresses and SSL certificates that sit under a registered domain (www excluded).
+  - Grouped by domain family (2026-12-16). Each registered domain is one card, holding its registration, hosting and servers, and a tree of sites: the main site, then subdomains indented beneath it, each with its SSL status. A site joins the registered domain it sits under (longest match), otherwise its name-based root (second-level suffixes such as .co.in handled). A domain record always joins its own family. Families are sorted by soonest expiry. Unit tests cover the grouping.
   - Integration test: yearly cost rules and no credentials in the response.
 - **Dashboard redesign (2026-12-15):**
   - Layout follows the owner's reference in the BusinessOS theme: a brand hero card, and KPI cards with month-on-month change chips computed from real monthly figures.
