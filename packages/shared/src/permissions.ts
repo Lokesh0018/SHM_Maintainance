@@ -39,19 +39,10 @@ export const PERMISSIONS = {
   SUBSCRIPTIONS_MANAGE: 'amc:subscriptions:manage',
   GATEWAY_READ: 'gateway:read',
   GATEWAY_MANAGE: 'gateway:manage',
-  PROJECTS_READ: 'projects:read',
-  PROJECTS_WRITE: 'projects:write',
   MARKETING_READ: 'marketing:read',
   MARKETING_WRITE: 'marketing:write',
   TRAINING_READ: 'training:read',
   TRAINING_WRITE: 'training:write',
-  CRM_READ: 'crm:read',
-  CRM_WRITE: 'crm:write',
-  HR_READ: 'hr:read',
-  HR_WRITE: 'hr:write',
-  PAYROLL_POST: 'hr:payroll:post',
-  SOFTWARE_READ: 'software:read',
-  SOFTWARE_WRITE: 'software:write',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -63,7 +54,7 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   'audit:read': 'View the audit log',
   'users:manage': 'Manage users, roles and sessions',
   'system:status:read': 'View system status and health',
-  'ledger:read': 'View the chart of accounts, journals, general ledger and trial balance',
+  'ledger:read': 'View the chart of accounts and business verticals',
   'ledger:accounts:manage': 'Create and edit ledger accounts',
   'ledger:journals:write': 'Create and edit draft journal entries',
   'ledger:journals:post': 'Post journal entries to the ledger',
@@ -81,8 +72,8 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   'purchases:post': 'Record and cancel vendor bills',
   'payments:read': 'View receipts and payments',
   'payments:write': 'Record, allocate and void receipts and payments',
-  'banking:read': 'View bank and cash accounts, transfers and reconciliation',
-  'banking:write': 'Manage bank accounts, transfers and statement lines',
+  'banking:read': 'View bank and cash accounts',
+  'banking:write': 'Add and edit bank and cash accounts',
   'reports:read': 'View financial reports and the dashboard',
   'infra:read': 'View websites, domains, hosting, SSL, servers and maintenance logs',
   'infra:write': 'Manage websites and infrastructure records, renewals and reminder settings',
@@ -94,22 +85,12 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   'amc:subscriptions:manage': 'Create, sync and cancel Razorpay subscriptions',
   'gateway:read': 'View Razorpay webhook events, settlements and reconciliation',
   'gateway:manage': 'Retry webhook events, fetch settlements and change Razorpay settings',
-  'projects:read': 'View industrial projects, milestones, costs and profitability',
-  'projects:write':
-    'Manage projects, milestones, team and cost allocations (invoicing also needs sales:post)',
   'marketing:read': 'View marketing contracts, campaigns and client advertising funds',
   'marketing:write':
     'Manage marketing contracts and campaigns (fee invoices need sales:post; client funds need payments:write)',
   'training:read': 'View institutions, courses, batches, enrollments and installments',
   'training:write':
     'Manage training records and enrollments (installment invoices need sales:post)',
-  'crm:read': 'View leads, follow-ups, quotations, sales orders and the pipeline',
-  'crm:write': 'Manage leads, quotations and sales orders (invoicing an order needs sales:write)',
-  'hr:read': 'View employees, salary structures, salary records and advances',
-  'hr:write': 'Manage employee records, salary structures and draft salary records',
-  'hr:payroll:post': 'Post salary accruals, salary payments and advances, and void them',
-  'software:read': 'View the software subscription register',
-  'software:write': 'Manage software subscriptions and record renewals',
 };
 
 export const SUPER_ADMIN_ROLE = 'SUPER_ADMIN';

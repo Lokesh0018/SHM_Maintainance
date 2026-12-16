@@ -59,7 +59,7 @@ describe('authorization across every route', () => {
   const permissionRoutes = allRoutes.filter((r) => r.access.kind === 'permission');
 
   it('covers the whole registry', () => {
-    expect(nonPublic.length).toBeGreaterThan(150);
+    expect(nonPublic.length).toBeGreaterThan(120);
   });
 
   it('rejects anonymous callers on every non-public route (401)', async () => {
@@ -84,7 +84,7 @@ describe('authorization across every route', () => {
 
   it('enforces module permissions inside shared endpoints too', async () => {
     for (const path of [
-      `/cost-allocations?targetType=PROJECT&targetId=${ID}`,
+      `/cost-allocations?targetType=BATCH&targetId=${ID}`,
       `/attachments?entityType=invoice&entityId=${ID}`,
     ]) {
       expect((await nobody.agent.get(`/api/v1${path}`)).status).toBe(403);

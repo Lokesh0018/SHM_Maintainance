@@ -1,6 +1,6 @@
 # BusinessOS — Implementation Status
 
-Last updated: 2026-12-13 (Phase 8)
+Last updated: 2026-12-16 (unused modules removed)
 
 | Phase | Name                                       | Status          | Gate                                                 |
 | ----- | ------------------------------------------ | --------------- | ---------------------------------------------------- |
@@ -16,6 +16,18 @@ Last updated: 2026-12-13 (Phase 8)
 | 9     | Production hardening and release           | ◐ In progress   | Live at maintenance.shmtech.in · D14, D15 open       |
 
 Decision IDs (D#) refer to [BUSINESSOS_MASTER_PLAN.md §4](BUSINESSOS_MASTER_PLAN.md#4-decisions-that-need-the-owner-or-accountant).
+
+---
+
+## Modules removed (2026-12-16)
+
+**Owner decision 2026-12-16:** BusinessOS keeps only the dashboard, websites and infrastructure (domains, subdomains, hosting, SSL, servers, renewals, reminders, SSL auto-refresh), clients, vendors, digital marketing, training, purchases (vendor bills, purchase orders, payables), income and receipts (payments, allocations, receivables), AMC packages (maintenance plans, contracts, Razorpay subscriptions, webhooks, settlements), notifications, settings (company, security/2FA, email, reminders) and sign-in. Everything else was deleted server-side so it no longer has to be maintained, secured or tested.
+
+- **Deleted modules:** sales pipeline / CRM (leads, follow-ups, quotations, sales orders), HR and payroll (employees, salary structures, salary records and payments, advances), software subscriptions, industrial projects (types, projects, milestones, team, revenue adjustments).
+- **Deleted routes of removed pages** (services other modules use are kept): manual journals, periods, account create/edit, trial balance and general ledger (`GET /ledger/accounts` and `GET /ledger/verticals` stay for the bill and receipt forms); transfers, statement lines, reconciliation, statement import and matching (bank-account list/create/edit stay); the profit and loss, cash, balance sheet, cash-flow, renewal-forecast and salary-summary reports (the dashboard, receivables, payables and recurring-revenue reports stay); `/system/integrity`, `/system/jobs/status`, `/system/jobs/:name/run`; `/audit-logs`. Every job, including the daily integrity check, still runs in the worker; every module still writes the audit log.
+- **Database:** migration `20261216120000_remove_unused_modules` drops `leads`, `lead_activities`, `quotations`, `quotation_revisions`, `quotation_lines`, `sales_orders`, `sales_order_lines`, `employees`, `salary_structures`, `salary_records`, `salary_payments`, `employee_advances`, `software_subscriptions`, `project_types`, `projects`, `project_milestones`, `project_team`, `project_revenue_adjustments`, `fund_transfers` and `bank_statement_lines`; drops `vendor_bills.software_subscription_id`; deletes project cost allocations (none existed) and restricts allocation targets to training batches and marketing contracts; soft-deletes attachments of removed record types; removes the `projects:*`, `crm:*`, `hr:*` and `software:*` permissions. Journal entries posted by the removed modules stay in the ledger untouched, so every balance is unchanged. The seed now also removes retired permissions.
+- **Kept on purpose:** invoices (AMC, marketing fees and training installments create them), the ledger posting service and accounting periods (created automatically on posting), cost allocations (used by marketing and training), the chart of accounts including the salary and project accounts (they may hold history), the job registry and job runs (`GET /system/jobs` still lists recent runs), the balance-sheet, profit-and-loss and cash services (used by the integrity job and the dashboard).
+- **Tests:** CRM, payroll, software, project, transfer, statement and removed-report tests were deleted; ledger tests now drive the posting service directly; cost-allocation coverage moved to marketing contracts.
 
 ---
 

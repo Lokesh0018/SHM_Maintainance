@@ -4,7 +4,7 @@ import { isoDateSchema } from './dates.js';
 import { TAX_TYPES, type TaxType } from './documents.js';
 
 /**
- * Phase 6 operational modules: industrial projects, digital marketing and training.
+ * Phase 6 operational modules: digital marketing and training.
  * Rules (ACCOUNTING_RULES.md §4.7, §4.8): contract values are never posted; revenue is posted only by
  * issued invoices; cost allocations are a management view of posted vendor bills (never a second
  * expense posting); client advertising money is a liability (Client Funds Held), not revenue.
@@ -39,14 +39,6 @@ const optionalDate = z
   .transform((v) => (v === '' ? null : v))
   .nullable()
   .pipe(isoDateSchema.nullable());
-const optionalMoney = z
-  .string()
-  .trim()
-  .transform((v) => (v === '' ? null : v))
-  .nullable()
-  .refine((v) => v === null || /^\d{1,13}(\.\d{1,2})?$/.test(v), {
-    error: 'Enter an amount like 1250.50',
-  });
 const endAfterStart = (v: { startDate: string | null; endDate: string | null }) =>
   !v.startDate || !v.endDate || v.endDate >= v.startDate;
 
@@ -60,7 +52,7 @@ export interface SummaryFigures {
 
 // ───────────────────────────── Cost allocations ─────────────────────────────
 
-export const COST_TARGETS = ['PROJECT', 'BATCH', 'MARKETING_CONTRACT'] as const;
+export const COST_TARGETS = ['BATCH', 'MARKETING_CONTRACT'] as const;
 export type CostTarget = (typeof COST_TARGETS)[number];
 
 export const COST_CATEGORIES = [
@@ -91,7 +83,6 @@ export const COST_CATEGORY_LABELS: Record<CostCategory, string> = {
   OTHER: 'Other',
 };
 export const COST_CATEGORIES_FOR: Record<CostTarget, readonly CostCategory[]> = {
-  PROJECT: ['HARDWARE', 'SOFTWARE', 'INSTALLATION', 'TRAVEL', 'LABOUR', 'SUBCONTRACTOR', 'OTHER'],
   BATCH: ['TRAINER', 'MATERIALS', 'VENUE', 'TRAVEL', 'OTHER'],
   MARKETING_CONTRACT: ['AD_AGENCY', 'SOFTWARE', 'LABOUR', 'OTHER'],
 };
@@ -123,155 +114,6 @@ export interface AllocatableLineDto {
   taxable: string;
   allocated: string;
   available: string;
-}
-
-// ───────────────────────────── Industrial projects ─────────────────────────────
-
-export const PROJECT_STATUSES = ['PLANNED', 'ACTIVE', 'ON_HOLD', 'COMPLETED', 'CANCELLED'] as const;
-export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
-
-export const projectTypeInputSchema = z.object({
-  name: required('Name', 80),
-  isActive: z.boolean().default(true),
-});
-
-export const projectInputSchema = z
-  .object({
-    clientId: z.uuid({ error: 'Choose a client' }),
-    typeId: z.uuid({ error: 'Choose a project type' }),
-    name: required('Project name', 160),
-    scope: text(5000),
-    location: text(300),
-    contractValue: money,
-    estimatedCost: optionalMoney,
-    taxType: z.enum(TAX_TYPES),
-    taxRate: rate,
-    startDate: optionalDate,
-    endDate: optionalDate,
-    status: z.enum(PROJECT_STATUSES),
-    notes: text(2000),
-  })
-  .refine(endAfterStart, { error: 'End date cannot be before the start date', path: ['endDate'] });
-export type ProjectInput = z.input<typeof projectInputSchema>;
-
-export const milestoneInputSchema = z.object({
-  name: required('Milestone', 200),
-  dueDate: optionalDate,
-  /** Before GST. */
-  amount: positiveMoney,
-});
-export const milestoneCompleteSchema = z.object({ completedOn: isoDateSchema });
-export const milestoneInvoiceSchema = z.object({
-  issueDate: isoDateSchema,
-  dueDate: isoDateSchema,
-});
-
-export const teamMemberInputSchema = z.object({
-  memberName: required('Name', 120),
-  role: required('Role', 80),
-  allocationPercent: z.coerce.number().int().min(1).max(100),
-  fromDate: optionalDate,
-  toDate: optionalDate,
-});
-
-export const REVENUE_ADJUSTMENT_TYPES = ['DEFER', 'RELEASE'] as const;
-export const revenueAdjustmentSchema = z.object({
-  type: z.enum(REVENUE_ADJUSTMENT_TYPES),
-  date: isoDateSchema,
-  amount: positiveMoney,
-  reason: z.string().trim().min(5, { error: 'Explain the adjustment' }).max(500),
-});
-
-export const projectListQuerySchema = paginationQuerySchema.extend({
-  q: z.string().trim().max(100).optional(),
-  status: z.enum(PROJECT_STATUSES).optional(),
-  clientId: z.uuid().optional(),
-});
-
-export interface ProjectTypeDto {
-  id: string;
-  name: string;
-  isActive: boolean;
-  projectCount: number;
-}
-
-/** Contract, invoiced, collected, recognised and cost are separate figures by design. */
-export interface ProjectFiguresDto extends SummaryFigures {
-  contractValue: string;
-  /** Invoiced amount before GST (what revenue posting used). */
-  invoicedTaxable: string;
-  /** Net amount moved to Deferred Revenue by accountant adjustments. */
-  deferred: string;
-  /** invoicedTaxable − deferred. */
-  recognized: string;
-  estimatedCost: string | null;
-  actualCost: string;
-  margin: string;
-  /** margin / recognized, one decimal; null when nothing is recognised. */
-  marginPercent: string | null;
-  /** contractValue − milestones total (before GST). */
-  unscheduled: string;
-}
-
-export interface ProjectSummaryDto {
-  id: string;
-  projectNumber: string;
-  name: string;
-  client: { id: string; name: string };
-  type: { id: string; name: string };
-  status: ProjectStatus;
-  startDate: string | null;
-  endDate: string | null;
-  figures: ProjectFiguresDto;
-}
-
-export interface MilestoneDto {
-  id: string;
-  seq: number;
-  name: string;
-  dueDate: string | null;
-  amount: string;
-  completedOn: string | null;
-  invoice: {
-    id: string;
-    number: string | null;
-    status: string;
-    total: string;
-    paid: string;
-  } | null;
-}
-
-export interface TeamMemberDto {
-  id: string;
-  memberName: string;
-  role: string;
-  allocationPercent: number;
-  fromDate: string | null;
-  toDate: string | null;
-}
-
-export interface RevenueAdjustmentDto {
-  id: string;
-  type: (typeof REVENUE_ADJUSTMENT_TYPES)[number];
-  date: string;
-  amount: string;
-  reason: string;
-  entryNumber: string;
-  createdBy: string | null;
-  createdAt: string;
-}
-
-export interface ProjectDto extends ProjectSummaryDto {
-  scope: string | null;
-  location: string | null;
-  taxType: TaxType;
-  taxRate: string;
-  notes: string | null;
-  milestones: MilestoneDto[];
-  team: TeamMemberDto[];
-  costs: CostAllocationDto[];
-  costByCategory: { category: CostCategory; amount: string }[];
-  adjustments: RevenueAdjustmentDto[];
 }
 
 // ───────────────────────────── Digital marketing ─────────────────────────────

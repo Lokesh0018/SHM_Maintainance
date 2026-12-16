@@ -1,6 +1,5 @@
 import { businessToday, type IntegrityCheckDto } from '@businessos/shared';
 import type { Db } from '../../lib/db.js';
-import { payrollReconciliation } from '../hr/hr.service.js';
 import { clientFundsReconciliation } from '../marketing/marketing.service.js';
 import { createNotifications } from '../notifications/notifications.service.js';
 import { gatewayOverview } from '../razorpay/settlements.service.js';
@@ -126,20 +125,6 @@ export async function integrityChecks(db: Db): Promise<IntegrityCheck[]> {
     'Client Funds Held = sum of contract balances',
     cf.difference === '0.00',
     `Difference ${cf.difference}`,
-  );
-
-  const pr = await payrollReconciliation(db);
-  add(
-    'salary_payable',
-    'Salary Payable = unpaid accrued salaries',
-    pr.salaryPayable.difference === '0.00',
-    `Difference ${pr.salaryPayable.difference}`,
-  );
-  add(
-    'employee_advances',
-    'Employee Advances = outstanding advances',
-    pr.advances.difference === '0.00',
-    `Difference ${pr.advances.difference}`,
   );
 
   const gaps = await db.$queryRaw<

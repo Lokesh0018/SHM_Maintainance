@@ -6,8 +6,8 @@ import { runOperationsDueJob } from '../../src/modules/operations-due.job.js';
 import { PASSWORD, createTestContext, signIn, type Session } from './helpers.js';
 
 /**
- * Phase 6 acceptance: contract / invoiced / collected / recognised are separate; project costs trace
- * to source bills; service fee ≠ client ad budget; installment balances are correct; no double posting.
+ * Phase 6 acceptance: invoiced / collected are separate; allocated costs trace to source bills;
+ * service fee ≠ client ad budget; installment balances are correct; no double posting.
  */
 const { app, db } = createTestContext();
 const USER = 'ops-tester@example.com';
@@ -131,180 +131,6 @@ afterAll(async () => {
   await db.$disconnect();
 });
 
-describe('industrial projects', () => {
-  async function project(contractValue = '500000') {
-    const types = (await api.get('/project-types')).body.data as { id: string; name: string }[];
-    expect(types.map((t) => t.name)).toContain('AI CCTV / video analytics');
-    const r = await api.post('/projects', {
-      clientId: await client(),
-      typeId: types[0]?.id ?? '',
-      name: `Plant CCTV ${uid()}`,
-      scope: 'AI video analytics for 40 cameras',
-      location: 'Chennai',
-      contractValue,
-      estimatedCost: '320000',
-      taxType: 'CGST_SGST',
-      taxRate: '18',
-      startDate: TODAY,
-      endDate: '',
-      status: 'ACTIVE',
-      notes: '',
-    });
-    expect(r.status).toBe(201);
-    return r.body.data as { id: string; projectNumber: string; client: { id: string } };
-  }
-
-  it('keeps contract value, invoiced, collected and recognised separate', async () => {
-    const before = await journalCount();
-    const p = await project();
-    expect(p.projectNumber).toMatch(/^PRJ\//);
-    expect(await journalCount()).toBe(before); // contract value is never posted
-
-    await api.post(`/projects/${p.id}/milestones`, {
-      name: 'Design',
-      dueDate: TODAY,
-      amount: '200000',
-    });
-    let r = await api.post(`/projects/${p.id}/milestones`, {
-      name: 'Install',
-      dueDate: '',
-      amount: '300000',
-    });
-    expect(r.status).toBe(201);
-    const over = await api.post(`/projects/${p.id}/milestones`, {
-      name: 'Extra',
-      dueDate: '',
-      amount: '1',
-    });
-    expect(over.status).toBe(400);
-    expect(r.body.data.figures.unscheduled).toBe('0.00');
-    expect(r.body.data.figures.invoiced).toBe('0.00');
-    expect(r.body.data.figures.recognized).toBe('0.00');
-
-    const ms = r.body.data.milestones[0] as { id: string };
-    const inv = await api.post(`/projects/${p.id}/milestones/${ms.id}/invoice`, {
-      issueDate: TODAY,
-      dueDate: TODAY,
-    });
-    expect(inv.status).toBe(201);
-    const again = await api.post(`/projects/${p.id}/milestones/${ms.id}/invoice`, {
-      issueDate: TODAY,
-      dueDate: TODAY,
-    });
-    expect(again.status).toBe(409);
-
-    const invoice = await db.invoice.findUniqueOrThrow({
-      where: { id: inv.body.data.invoiceId as string },
-    });
-    const lines = await entryLines(invoice.journalEntryId ?? '');
-    expect(lines.find((l) => l.code === '4020')?.credit).toBe('200000.00');
-    expect(lines.find((l) => l.code === '1100')?.debit).toBe('236000.00');
-
-    expect((await receipt(p.client.id, '100000.00', invoice.id)).status).toBe(201);
-    r = await api.get(`/projects/${p.id}`);
-    const f = r.body.data.figures;
-    expect(f.contractValue).toBe('500000.00');
-    expect(f.invoiced).toBe('236000.00');
-    expect(f.invoicedTaxable).toBe('200000.00');
-    expect(f.collected).toBe('100000.00');
-    expect(f.outstanding).toBe('136000.00');
-    expect(f.recognized).toBe('200000.00');
-  });
-
-  it('defers and releases revenue within limits, append-only', async () => {
-    const p = await project('100000');
-    const ms = (
-      await api.post(`/projects/${p.id}/milestones`, {
-        name: 'Advance',
-        dueDate: '',
-        amount: '100000',
-      })
-    ).body.data.milestones[0] as { id: string };
-    await api.post(`/projects/${p.id}/milestones/${ms.id}/invoice`, {
-      issueDate: TODAY,
-      dueDate: TODAY,
-    });
-
-    const defer = await api.post(`/projects/${p.id}/revenue-adjustments`, {
-      type: 'DEFER',
-      date: TODAY,
-      amount: '40000',
-      reason: 'Work 60% complete at month end',
-    });
-    expect(defer.status).toBe(201);
-    expect(defer.body.data.figures.recognized).toBe('60000.00');
-    expect(defer.body.data.figures.deferred).toBe('40000.00');
-    const adj = await db.projectRevenueAdjustment.findFirstOrThrow({ where: { projectId: p.id } });
-    const lines = await entryLines(adj.journalEntryId);
-    expect(lines.find((l) => l.code === '4020')?.debit).toBe('40000.00');
-    expect(lines.find((l) => l.code === '2500')?.credit).toBe('40000.00');
-
-    const tooMuch = await api.post(`/projects/${p.id}/revenue-adjustments`, {
-      type: 'RELEASE',
-      date: TODAY,
-      amount: '40000.01',
-      reason: 'Completed the remaining work',
-    });
-    expect(tooMuch.status).toBe(400);
-    const release = await api.post(`/projects/${p.id}/revenue-adjustments`, {
-      type: 'RELEASE',
-      date: TODAY,
-      amount: '40000',
-      reason: 'Completed the remaining work',
-    });
-    expect(release.body.data.figures.recognized).toBe('100000.00');
-    await expect(
-      db.projectRevenueAdjustment.update({ where: { id: adj.id }, data: { reason: 'x' } }),
-    ).rejects.toThrow(/LEDGER_IMMUTABLE/);
-  });
-
-  it('allocates costs from posted bills without posting them again', async () => {
-    const p = await project();
-    const { billId, lineId } = await postedBill('50000');
-    const before = await journalCount();
-    const ok = await api.post('/cost-allocations', {
-      targetType: 'PROJECT',
-      targetId: p.id,
-      vendorBillLineId: lineId,
-      category: 'HARDWARE',
-      amount: '30000',
-      notes: '',
-    });
-    expect(ok.status).toBe(201);
-    expect(await journalCount()).toBe(before);
-    const over = await api.post('/cost-allocations', {
-      targetType: 'PROJECT',
-      targetId: p.id,
-      vendorBillLineId: lineId,
-      category: 'HARDWARE',
-      amount: '20000.01',
-      notes: '',
-    });
-    expect(over.status).toBe(400);
-    const wrongCategory = await api.post('/cost-allocations', {
-      targetType: 'PROJECT',
-      targetId: p.id,
-      vendorBillLineId: lineId,
-      category: 'TRAINER',
-      amount: '1',
-      notes: '',
-    });
-    expect(wrongCategory.status).toBe(400);
-
-    let d = (await api.get(`/projects/${p.id}`)).body.data;
-    expect(d.figures.actualCost).toBe('30000.00');
-    expect(d.costs[0].bill.id).toBe(billId);
-    expect(d.costByCategory).toEqual([{ category: 'HARDWARE', amount: '30000.00' }]);
-
-    // Voiding the source bill removes its cost from the project.
-    expect(
-      (await api.post(`/bills/${billId}/void`, { reason: 'Wrong vendor', date: TODAY })).status,
-    ).toBe(200);
-    d = (await api.get(`/projects/${p.id}`)).body.data;
-    expect(d.figures.actualCost).toBe('0.00');
-  });
-});
-
 describe('digital marketing', () => {
   async function contract() {
     const r = await api.post('/marketing/contracts', {
@@ -384,23 +210,7 @@ describe('digital marketing', () => {
     expect(recon.difference).toBe('0.00');
   });
 
-  it('blocks manual journals on Client Funds Held and voids by exact reversal', async () => {
-    const funds = await db.account.findUniqueOrThrow({ where: { code: '2200' } });
-    const manual = await api.post('/ledger/journals', {
-      entryDate: TODAY,
-      description: 'Try to move client money',
-      lines: [
-        { accountId: funds.id, debit: '100', credit: '0', description: '' },
-        {
-          accountId: (await db.account.findUniqueOrThrow({ where: { code: '1010' } })).id,
-          debit: '0',
-          credit: '100',
-          description: '',
-        },
-      ],
-    });
-    expect([400, 422]).toContain(manual.status);
-
+  it('voids client funds by exact reversal', async () => {
     const c = await contract();
     await fund(c.id, 'DEPOSIT', '1000');
     const txn = await db.clientFundTransaction.findFirstOrThrow({ where: { contractId: c.id } });
@@ -417,6 +227,36 @@ describe('digital marketing', () => {
     expect((await api.get('/marketing/client-funds/reconciliation')).body.data.difference).toBe(
       '0.00',
     );
+  });
+
+  it('allocates costs from posted bills without posting them again', async () => {
+    const c = await contract();
+    const { billId, lineId } = await postedBill('50000');
+    const before = await journalCount();
+    const allocate = (category: string, amount: string) =>
+      api.post('/cost-allocations', {
+        targetType: 'MARKETING_CONTRACT',
+        targetId: c.id,
+        vendorBillLineId: lineId,
+        category,
+        amount,
+        notes: '',
+      });
+    expect((await allocate('AD_AGENCY', '30000')).status).toBe(201);
+    expect(await journalCount()).toBe(before);
+    expect((await allocate('AD_AGENCY', '20000.01')).status).toBe(400);
+    expect((await allocate('TRAINER', '1')).status).toBe(400);
+
+    let d = (await api.get(`/marketing/contracts/${c.id}`)).body.data;
+    expect(d.agencyCost).toBe('30000.00');
+    expect(d.costs[0].bill.id).toBe(billId);
+
+    // Voiding the source bill removes its cost from the contract.
+    expect(
+      (await api.post(`/bills/${billId}/void`, { reason: 'Wrong vendor', date: TODAY })).status,
+    ).toBe(200);
+    d = (await api.get(`/marketing/contracts/${c.id}`)).body.data;
+    expect(d.agencyCost).toBe('0.00');
   });
 
   it('raises a renewal reminder once', async () => {

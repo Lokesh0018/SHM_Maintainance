@@ -8,6 +8,7 @@
  */
 :root {
   --background: #ffffff;
+  --canvas: #eef2f8;
   --surface: #f6f8fb;
   --surface-raised: #ffffff;
   --foreground: #0b1b33;
@@ -29,7 +30,7 @@
   --danger-soft: #fdecec;
   --info: #1d4ed8;
   --info-soft: #eaf0fe;
-  --radius: 0.5rem;
+  --radius: 0.75rem;
   /* Chart series (dataviz reference slots 1–2, validated on the white surface). */
   --chart-1: #257de0;
   --chart-2: #f47230;
@@ -38,6 +39,7 @@
 @theme inline {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --color-background: var(--background);
+  --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
   --color-foreground: var(--foreground);
@@ -73,7 +75,7 @@
     text-rendering: optimizeLegibility;
   }
   body {
-    @apply bg-surface text-foreground font-sans antialiased;
+    @apply bg-canvas text-foreground font-sans antialiased;
     font-size: 14px;
     line-height: 1.5;
     font-feature-settings: 'cv11', 'ss01';
@@ -81,6 +83,14 @@
   :focus-visible {
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 

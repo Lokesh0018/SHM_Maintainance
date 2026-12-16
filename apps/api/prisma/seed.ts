@@ -1,6 +1,7 @@
 /**
  * Deterministic, idempotent seed (safe to run repeatedly).
- * - Upserts the permission catalogue and the SUPER_ADMIN role (granted every permission).
+ * - Upserts the permission catalogue (removing retired permissions) and the SUPER_ADMIN role
+ *   (granted every permission).
  * - Ensures the single company_settings row exists.
  * - Creates the bootstrap Super Admin ONLY when no users exist, from BOOTSTRAP_ADMIN_* env vars.
  *   The account must change its password at first sign-in.
@@ -31,6 +32,10 @@ export async function seedReferenceData(tx: Tx): Promise<void> {
     });
   }
 
+  // Permissions of removed modules (e.g. crm:*, hr:*, projects:*, software:*) are retired.
+  await tx.rolePermission.deleteMany({ where: { permissionKey: { notIn: [...ALL_PERMISSIONS] } } });
+  await tx.permission.deleteMany({ where: { key: { notIn: [...ALL_PERMISSIONS] } } });
+
   const role = await tx.role.upsert({
     where: { key: SUPER_ADMIN_ROLE },
     create: {
@@ -53,21 +58,7 @@ export async function seedReferenceData(tx: Tx): Promise<void> {
   });
 
   await seedChartOfAccounts(tx);
-  // Configurable project types (Spec Part D §5); existing ones are never renamed or removed.
-  for (const name of PROJECT_TYPES) {
-    await tx.projectType.upsert({ where: { name }, create: { name }, update: {} });
-  }
 }
-
-const PROJECT_TYPES = [
-  'AI CCTV / video analytics',
-  'CCTV installation',
-  'Access control',
-  'Network and server infrastructure',
-  'Fire / security systems',
-  'Custom software / automation',
-  'Other industrial work',
-];
 
 /**
  * Creates missing starter accounts, role mappings and business verticals. Existing rows are

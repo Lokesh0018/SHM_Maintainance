@@ -5,7 +5,7 @@ import { createTestContext } from './helpers.js';
 
 /**
  * Phase 9 financial-invariant suite: run over everything the other test files posted (invoices,
- * receipts, bills, payments, transfers, journals, AMC and Razorpay, projects, client funds, payroll).
+ * receipts, bills, payments, AMC and Razorpay, client funds, training).
  */
 const { db } = createTestContext();
 afterAll(async () => {
@@ -15,7 +15,7 @@ afterAll(async () => {
 describe('financial invariants over the whole test ledger', () => {
   it('every invariant holds', async () => {
     const checks = await integrityChecks(db);
-    expect(checks.length).toBeGreaterThanOrEqual(13);
+    expect(checks.length).toBeGreaterThanOrEqual(11);
     const failed = checks.filter((c) => !c.ok).map((c) => `${c.key}: ${c.detail}`);
     expect(failed).toEqual([]);
   });

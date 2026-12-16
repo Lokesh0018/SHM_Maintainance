@@ -2,10 +2,11 @@ import { randomBytes } from 'node:crypto';
 import { SUPER_ADMIN_ROLE, businessToday } from '@businessos/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../../src/lib/password.js';
+import { cashReport, profitAndLoss } from '../../src/modules/reports/reports.service.js';
 import { PASSWORD, createTestContext, createUser, signIn, type Session } from './helpers.js';
 
 /**
- * Phase 3 acceptance: invoices, bills, payments, transfers and reports against real MySQL.
+ * Phase 3 acceptance: invoices, bills, payments, bank accounts and reports against real MySQL.
  * Ledger data accumulates across runs by design, so assertions use fresh parties and deltas,
  * while reconciliation checks run over the whole ledger.
  */
@@ -512,54 +513,7 @@ describe('vendor bills and payments', () => {
 });
 
 describe('banking', () => {
-  it('internal transfers move cash between accounts without touching income or expense', async () => {
-    const plBefore = (
-      await api.get(`/reports/profit-loss?from=${TODAY.slice(0, 7)}-01&to=${TODAY}`)
-    ).body.data;
-    const cashBefore = (await api.get(`/reports/cash?from=${TODAY.slice(0, 7)}-01&to=${TODAY}`))
-      .body.data;
-    const bankBefore = await balance(accounts['1010'] ?? '');
-    const cashAcctBefore = await balance(accounts['1000'] ?? '');
-
-    const t = await api.post('/transfers', {
-      transferDate: D(5),
-      fromBankAccountId: bankId,
-      toBankAccountId: cashId,
-      amount: '750',
-      reference: '',
-      notes: '',
-    });
-    expect(t.status).toBe(201);
-    expect(t.body.data.transferNumber).toMatch(/^TRF\//);
-    expect(delta(await balance(accounts['1010'] ?? ''), bankBefore)).toBe('-750.00');
-    expect(delta(await balance(accounts['1000'] ?? ''), cashAcctBefore)).toBe('750.00');
-
-    const plAfter = (await api.get(`/reports/profit-loss?from=${TODAY.slice(0, 7)}-01&to=${TODAY}`))
-      .body.data;
-    const cashAfter = (await api.get(`/reports/cash?from=${TODAY.slice(0, 7)}-01&to=${TODAY}`)).body
-      .data;
-    expect([plAfter.totalIncome, plAfter.totalExpenses]).toEqual([
-      plBefore.totalIncome,
-      plBefore.totalExpenses,
-    ]);
-    expect([cashAfter.totalReceived, cashAfter.totalPaid]).toEqual([
-      cashBefore.totalReceived,
-      cashBefore.totalPaid,
-    ]);
-    expect(cashAfter.closingBalance).toBe(cashBefore.closingBalance);
-
-    const same = await api.post('/transfers', {
-      transferDate: D(5),
-      fromBankAccountId: bankId,
-      toBankAccountId: bankId,
-      amount: '1',
-      reference: '',
-      notes: '',
-    });
-    expect(same.status).toBe(400);
-  });
-
-  it('creates a bank account with an opening balance and reconciles statement lines', async () => {
+  it('creates a bank account with an opening balance', async () => {
     const code = `B${uid()}`;
     const created = await api.post('/bank-accounts', {
       name: `Test Bank ${code}`,
@@ -574,58 +528,12 @@ describe('banking', () => {
     expect(created.status).toBe(201);
     expect(created.body.data.balance).toBe('5000.00');
     const id = created.body.data.id as string;
-
-    const sl = await api.post(`/bank-accounts/${id}/statement-lines`, {
-      txnDate: D(1),
-      description: 'Opening',
-      amount: '5000',
-      reference: '',
-    });
-    expect(sl.status).toBe(201);
-    const rec = (await api.get(`/bank-accounts/${id}/reconciliation?asOf=${TODAY}`)).body.data;
-    expect(rec.ledgerBalance).toBe('5000.00');
-    expect(rec.unmatchedLedger).toHaveLength(1);
-    const ledgerLine = rec.unmatchedLedger[0].journalLineId as string;
-
-    const wrong = await api.post(`/bank-accounts/${id}/statement-lines`, {
-      txnDate: D(1),
-      description: 'Wrong',
-      amount: '-10',
-      reference: '',
-    });
-    expect(
-      (
-        await api.post(`/statement-lines/${wrong.body.data.id as string}/match`, {
-          journalLineId: ledgerLine,
-        })
-      ).status,
-    ).toBe(400);
-    expect(
-      (
-        await api.post(`/statement-lines/${sl.body.data.id as string}/match`, {
-          journalLineId: ledgerLine,
-        })
-      ).status,
-    ).toBe(204);
-    const after = (await api.get(`/bank-accounts/${id}/reconciliation?asOf=${TODAY}`)).body.data;
-    expect(after.unmatchedLedger).toHaveLength(0);
-    expect(after.matchedCount).toBe(1);
+    const listed = (await api.get('/bank-accounts')).body.data as { id: string; balance: string }[];
+    expect(listed.find((b) => b.id === id)?.balance).toBe('5000.00');
   });
 });
 
 describe('control accounts and reconciliation', () => {
-  it('blocks manual journals to receivable, payable and advance accounts', async () => {
-    const res = await api.post('/ledger/journals', {
-      entryDate: D(1),
-      description: 'Manual AR',
-      lines: [
-        { accountId: accounts['1100'], debit: '10', credit: '0', description: '' },
-        { accountId: accounts['4000'], debit: '0', credit: '10', description: '' },
-      ],
-    });
-    expect(res.status).toBe(422);
-  });
-
   it('receivables and payables reconcile to their ledger control accounts', async () => {
     const ar = (await api.get(`/reports/receivables?asOf=${TODAY}`)).body.data;
     const ap = (await api.get(`/reports/payables?asOf=${TODAY}`)).body.data;
@@ -643,36 +551,30 @@ describe('control accounts and reconciliation', () => {
       TODAY.slice(5, 7) >= '04'
         ? `${TODAY.slice(0, 4)}-04-01`
         : `${Number(TODAY.slice(0, 4)) - 1}-04-01`;
-    const cash = (await api.get(`/reports/cash?from=${fyStart}&to=${TODAY}`)).body.data;
+    const cash = await cashReport(db, fyStart, TODAY);
     expect(cash.reconciled).toBe(true);
-    const tb = (await api.get(`/ledger/trial-balance?from=${fyStart}&to=${TODAY}`)).body.data;
-    const cashAccounts = new Set(
-      (cash.accounts as { accountId: string }[]).map((a) => a.accountId),
-    );
-    const tbCash = (tb.rows as { accountId: string; closingDebit: string; closingCredit: string }[])
-      .filter((r) => cashAccounts.has(r.accountId))
-      .reduce(
-        (acc, r) => acc + Math.round((Number(r.closingDebit) - Number(r.closingCredit)) * 100),
-        0,
-      );
-    expect((tbCash / 100).toFixed(2)).toBe(cash.closingBalance);
+    const rows = await db.$queryRaw<{ b: { toString(): string } }[]>`
+      SELECT COALESCE(SUM(l.debit - l.credit), 0) AS b FROM journal_lines l
+      JOIN journal_entries e ON e.id = l.journal_entry_id
+      JOIN accounts a ON a.id = l.account_id
+      WHERE a.is_cash_account = TRUE AND e.status IN ('POSTED', 'REVERSED') AND e.entry_date <= ${TODAY}`;
+    expect(Number(rows[0]?.b.toString() ?? '0').toFixed(2)).toBe(cash.closingBalance);
   });
 
-  it('profit and loss equals the income and expense nets of the trial balance', async () => {
+  it('profit and loss equals the income and expense nets of the ledger', async () => {
     const from = `${TODAY.slice(0, 7)}-01`;
-    const pl = (await api.get(`/reports/profit-loss?from=${from}&to=${TODAY}`)).body.data;
-    const tb = (await api.get(`/ledger/trial-balance?from=${from}&to=${TODAY}`)).body.data;
+    const pl = await profitAndLoss(db, from, TODAY);
+    const rows = await db.$queryRaw<{ t: string; net: { toString(): string } }[]>`
+      SELECT a.account_type AS t, COALESCE(SUM(l.debit - l.credit), 0) AS net FROM journal_lines l
+      JOIN journal_entries e ON e.id = l.journal_entry_id
+      JOIN accounts a ON a.id = l.account_id
+      WHERE a.account_type IN ('INCOME', 'EXPENSE') AND e.status IN ('POSTED', 'REVERSED')
+        AND e.entry_date BETWEEN ${from} AND ${TODAY}
+      GROUP BY a.account_type`;
     const cents = (v: string) => Math.round(Number(v) * 100);
-    let income = 0;
-    let expense = 0;
-    for (const r of tb.rows as {
-      accountType: string;
-      periodDebit: string;
-      periodCredit: string;
-    }[]) {
-      if (r.accountType === 'INCOME') income += cents(r.periodCredit) - cents(r.periodDebit);
-      if (r.accountType === 'EXPENSE') expense += cents(r.periodDebit) - cents(r.periodCredit);
-    }
+    const net = (t: string) => cents(rows.find((r) => r.t === t)?.net.toString() ?? '0');
+    const income = -net('INCOME');
+    const expense = net('EXPENSE');
     expect([cents(pl.totalIncome), cents(pl.totalExpenses), cents(pl.netProfit)]).toEqual([
       income,
       expense,
@@ -683,9 +585,9 @@ describe('control accounts and reconciliation', () => {
   it('the dashboard uses the same figures as the reports', async () => {
     const from = `${TODAY.slice(0, 7)}-01`;
     const dash = (await api.get(`/dashboard/overview?from=${from}&to=${TODAY}`)).body.data;
-    const pl = (await api.get(`/reports/profit-loss?from=${from}&to=${TODAY}`)).body.data;
+    const pl = await profitAndLoss(db, from, TODAY);
     const ar = (await api.get(`/reports/receivables?asOf=${TODAY}`)).body.data;
-    const cash = (await api.get(`/reports/cash?from=${from}&to=${TODAY}`)).body.data;
+    const cash = await cashReport(db, from, TODAY);
     expect(dash.kpis.revenue).toBe(pl.totalIncome);
     expect(dash.kpis.netProfit).toBe(pl.netProfit);
     expect(dash.kpis.receivables).toBe(ar.totals.total);

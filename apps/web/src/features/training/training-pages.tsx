@@ -52,7 +52,7 @@ import { ApiError, api, toQueryString } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { TAX_OPTIONS } from '@/features/amc/common';
 import { CostPanel } from '@/features/costs/cost-panel';
-import { SimpleDialog, selectClass } from '@/features/projects/forms';
+import { SimpleDialog, selectClass } from '@/components/simple-dialog';
 
 const BATCH_LABEL: Record<(typeof BATCH_STATUSES)[number], string> = {
   PLANNED: 'Planned',

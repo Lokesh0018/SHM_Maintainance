@@ -28,7 +28,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError, api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { useAccounts } from '@/features/finance/api';
-import { SimpleDialog, selectClass } from '@/features/projects/forms';
+import { SimpleDialog, selectClass } from '@/components/simple-dialog';
 
 const errorText = (e: unknown, fallback: string) =>
   e instanceof ApiError ? (e.fieldIssues[0]?.message ?? e.message) : fallback;

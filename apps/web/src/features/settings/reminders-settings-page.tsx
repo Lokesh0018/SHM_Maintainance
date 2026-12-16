@@ -1,6 +1,6 @@
-import { PERMISSIONS, type JobRunDto } from '@businessos/shared';
+import { PERMISSIONS } from '@businessos/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, CircleAlert, Loader2, Play, Plus, X } from 'lucide-react';
+import { Loader2, Play, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { hasPermission, useCurrentUser } from '@/app/auth';
@@ -16,21 +16,14 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { ApiError, api } from '@/lib/api';
-import { formatDateTime } from '@/lib/format';
 
 export function RemindersSettingsPage() {
   const user = useCurrentUser();
   const canWrite = hasPermission(user, PERMISSIONS.INFRA_WRITE);
-  const canSeeJobs = hasPermission(user, PERMISSIONS.SYSTEM_STATUS_READ);
   const qc = useQueryClient();
   const settings = useQuery({
     queryKey: ['infra', 'reminder-settings'],
     queryFn: () => api.get<{ days: number[] }>('/infrastructure/reminder-settings'),
-  });
-  const jobs = useQuery({
-    queryKey: ['system', 'jobs'],
-    queryFn: () => api.get<JobRunDto[]>('/system/jobs'),
-    enabled: canSeeJobs,
   });
   const [draft, setDraft] = useState<number[] | null>(null);
   const [newDay, setNewDay] = useState('');
@@ -135,67 +128,32 @@ export function RemindersSettingsPage() {
           </CardFooter>
         )}
       </Card>
-      {canSeeJobs && (
+      {canWrite && (
         <Card>
-          <CardHeader className="items-center">
+          <CardHeader>
             <div>
-              <CardTitle>Background jobs</CardTitle>
+              <CardTitle>Run reminders now</CardTitle>
               <CardDescription>
-                The worker runs scheduled jobs every hour. Jobs are safe to rerun.
+                Reminders and SSL checks also run automatically every hour. Running them again never
+                creates duplicate reminders.
               </CardDescription>
             </div>
-            {canWrite && (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={run.isPending}
-                onClick={() => run.mutate()}
-              >
-                {run.isPending ? (
-                  <Loader2 className="animate-spin" aria-hidden />
-                ) : (
-                  <Play aria-hidden />
-                )}{' '}
-                Run reminders now
-              </Button>
-            )}
           </CardHeader>
-          {(jobs.data?.length ?? 0) === 0 ? (
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                No runs yet. Start the worker with{' '}
-                <code className="rounded bg-muted px-1">pnpm dev</code>.
-              </p>
-            </CardContent>
-          ) : (
-            <ul className="max-h-96 divide-y overflow-y-auto text-sm">
-              {jobs.data?.map((j) => (
-                <li key={j.id} className="flex items-start gap-3 px-5 py-2.5">
-                  {j.status === 'SUCCEEDED' ? (
-                    <CheckCircle2 className="mt-0.5 size-4 text-success" aria-label="Succeeded" />
-                  ) : j.status === 'FAILED' ? (
-                    <CircleAlert className="mt-0.5 size-4 text-danger" aria-label="Failed" />
-                  ) : (
-                    <Loader2 className="mt-0.5 size-4 animate-spin" aria-label="Running" />
-                  )}
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-mono text-xs">{j.jobName}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {formatDateTime(j.startedAt)}
-                      {j.error && ` · ${j.error}`}
-                    </span>
-                  </span>
-                  {j.summary !== null &&
-                    typeof j.summary === 'object' &&
-                    'created' in j.summary && (
-                      <span className="num text-xs text-muted-foreground">
-                        {String((j.summary as { created: number }).created)} new
-                      </span>
-                    )}
-                </li>
-              ))}
-            </ul>
-          )}
+          <CardContent>
+            <Button
+              variant="secondary"
+              disabled={run.isPending}
+              onClick={() => run.mutate()}
+              className="cursor-pointer"
+            >
+              {run.isPending ? (
+                <Loader2 className="animate-spin" aria-hidden />
+              ) : (
+                <Play aria-hidden />
+              )}
+              Check expiry dates now
+            </Button>
+          </CardContent>
         </Card>
       )}
     </div>

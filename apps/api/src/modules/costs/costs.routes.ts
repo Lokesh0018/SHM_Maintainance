@@ -18,7 +18,7 @@ export const costRoutes: AnyRoute[] = [
   defineRoute({
     method: 'get',
     path: '/cost-allocations',
-    summary: 'Costs allocated to a project, batch or marketing contract (posted bills only)',
+    summary: 'Costs allocated to a training batch or marketing contract (posted bills only)',
     tags,
     access: session,
     query: z.object({ targetType: z.enum(COST_TARGETS), targetId: z.uuid() }),

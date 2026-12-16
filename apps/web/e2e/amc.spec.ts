@@ -67,9 +67,5 @@ test.describe('AMC contracts', () => {
     await expect(
       page.getByText('Autopay status is the mandate, not money.', { exact: false }),
     ).toBeVisible();
-
-    await page.goto('/finance/razorpay');
-    await expect(page.getByText('API keys not set')).toBeVisible();
-    await expect(page.getByText('Reconciled')).toBeVisible();
   });
 });

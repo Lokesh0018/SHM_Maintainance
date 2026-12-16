@@ -1,18 +1,9 @@
 import { z } from 'zod';
-import { isoDateSchema } from './dates.js';
 
 /**
  * Phase 8 reports (ACCOUNTING_RULES.md §8). Every financial figure is read from posted journal lines,
  * and each report states the check that ties it back to the ledger.
  */
-
-export const monthRangeQuerySchema = z.object({
-  from: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { error: 'Use YYYY-MM' }),
-  to: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { error: 'Use YYYY-MM' }),
-});
-export const forecastQuerySchema = z.object({
-  months: z.coerce.number().int().min(1).max(24).default(12),
-});
 
 export interface StatementLine {
   accountId: string;
@@ -40,30 +31,6 @@ export interface BalanceSheetDto {
   balanced: boolean;
 }
 
-export const CASH_FLOW_SECTIONS = ['OPERATING', 'INVESTING', 'FINANCING'] as const;
-export type CashFlowSection = (typeof CASH_FLOW_SECTIONS)[number];
-export const CASH_FLOW_SECTION_LABELS: Record<CashFlowSection, string> = {
-  OPERATING: 'Operating activities',
-  INVESTING: 'Investing activities',
-  FINANCING: 'Financing activities',
-};
-
-export interface CashFlowDto {
-  from: string;
-  to: string;
-  sections: {
-    section: CashFlowSection;
-    /** Counter-accounts of cash movements; positive = cash in. */
-    lines: StatementLine[];
-    net: string;
-  }[];
-  openingCash: string;
-  netChange: string;
-  closingCash: string;
-  /** Opening + net change = closing cash in the ledger. */
-  reconciled: boolean;
-}
-
 export interface RecurringRevenueDto {
   from: string;
   to: string;
@@ -85,40 +52,6 @@ export interface RecurringRevenueDto {
     haltedSubscriptions: number;
     subscriptionsByStatus: { status: string; count: number }[];
   };
-}
-
-export interface RenewalForecastDto {
-  months: number;
-  buckets: { month: string; count: number; estimatedCost: string }[];
-  items: {
-    month: string;
-    date: string;
-    kind: 'DOMAIN' | 'HOSTING' | 'SSL' | 'SERVER' | 'SOFTWARE' | 'AMC_CONTRACT_END';
-    name: string;
-    context: string | null;
-    estimatedCost: string | null;
-    link: string;
-  }[];
-  totalEstimatedCost: string;
-}
-
-export interface SalarySummaryDto {
-  from: string;
-  to: string;
-  months: {
-    month: string;
-    employees: number;
-    expense: string;
-    tds: string;
-    advanceRecovered: string;
-    net: string;
-    paid: string;
-    outstanding: string;
-  }[];
-  totals: { expense: string; net: string; paid: string; outstanding: string };
-  /** Σ accrued salary expense in the months = salary-accrual postings in the ledger for them. */
-  ledgerExpense: string;
-  reconciled: boolean;
 }
 
 // ───────────────────────────── Email notifications ─────────────────────────────
@@ -162,54 +95,7 @@ export interface JobStatusDto {
   runs7d: number;
 }
 
-// ───────────────────────────── Bank statement import ─────────────────────────────
-
-/** Parsed rows sent by the browser after the user maps CSV columns (amount signed: + money in). */
-export const statementImportSchema = z.object({
-  rows: z
-    .array(
-      z.object({
-        txnDate: isoDateSchema,
-        description: z.string().trim().min(1).max(255),
-        amount: z
-          .string()
-          .trim()
-          .regex(/^-?\d{1,13}(\.\d{1,2})?$/, { error: 'Signed amount like -1200.00' })
-          .refine((v) => Number(v) !== 0, { error: 'Cannot be zero' }),
-        reference: z
-          .string()
-          .trim()
-          .max(100)
-          .transform((v) => (v === '' ? null : v))
-          .nullable(),
-      }),
-    )
-    .min(1, { error: 'No rows to import' })
-    .max(2000, { error: 'Import at most 2,000 rows at a time' }),
-});
-export type StatementImportInput = z.input<typeof statementImportSchema>;
-
-export interface StatementImportResultDto {
-  imported: number;
-  duplicates: number;
-  autoMatched: number;
-}
-
-export interface MatchSuggestionDto {
-  statementLineId: string;
-  txnDate: string;
-  description: string;
-  amount: string;
-  candidates: {
-    journalLineId: string;
-    entryNumber: string;
-    entryDate: string;
-    description: string;
-    amount: string;
-  }[];
-}
-
-/** One financial invariant from GET /system/integrity. */
+/** One financial invariant checked by the daily integrity job. */
 export interface IntegrityCheckDto {
   key: string;
   label: string;

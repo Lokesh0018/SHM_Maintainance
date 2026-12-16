@@ -6,13 +6,17 @@ import { createApp } from '../../src/app.js';
 import { createDb } from '../../src/lib/db.js';
 import { hashPassword } from '../../src/lib/password.js';
 import type { Mailer } from '../../src/modules/email/email.service.js';
+import { runRecordedJob } from '../../src/modules/jobs/job-runs.js';
+import { JOB_DEFS, jobStatuses } from '../../src/modules/jobs/registry.js';
 import { createNotifications } from '../../src/modules/notifications/notifications.service.js';
+import { profitAndLoss } from '../../src/modules/reports/reports.service.js';
+import { balanceSheet } from '../../src/modules/reports/statements.service.js';
 import { testEnv } from '../test-env.js';
 import { PASSWORD, signIn, type Session } from './helpers.js';
 
 /**
- * Phase 8 acceptance: reports reconcile to the posted ledger; FY boundaries are right; jobs are
- * observable and safe to rerun; no duplicate notifications, emails or postings from retries.
+ * Phase 8 acceptance: statements reconcile to the posted ledger; FY boundaries are right; jobs are
+ * recorded and safe to rerun; no duplicate notifications or emails from retries.
  */
 const env = testEnv();
 const db = createDb(env.DATABASE_URL, 4);
@@ -26,15 +30,28 @@ const mailer: Mailer = {
     return Promise.resolve();
   },
 };
+const logger = pino({ level: 'silent' });
 const app = createApp(
-  { db, env, logger: pino({ level: 'silent' }), razorpay: null, mailer },
+  { db, env, logger, razorpay: null, mailer },
   { disableRateLimit: true, processWebhooksInline: false },
 );
+/** Runs a registered job the way the worker does (recorded in background_job_runs). */
+async function runJob(name: string): Promise<'ok' | 'failed'> {
+  const job = JOB_DEFS.find((j) => j.name === name);
+  if (!job) throw new Error(`Unknown job ${name}`);
+  try {
+    await runRecordedJob(db, logger, name, 'MANUAL', () =>
+      job.run({ db, logger, env, razorpay: null, mailer }),
+    );
+    return 'ok';
+  } catch {
+    return 'failed';
+  }
+}
 const USER = 'reports-tester@example.com';
 const TODAY = businessToday();
 const uid = () => randomBytes(4).toString('hex');
 let s: Session;
-let bankId = '';
 
 const api = {
   get: (p: string) => s.agent.get(`/api/v1${p}`),
@@ -62,8 +79,6 @@ beforeAll(async () => {
     update: {},
   });
   s = await signIn(app, USER);
-  const banks = await db.bankAccount.findMany({ include: { account: true } });
-  bankId = banks.find((b) => b.account.code === '1010')?.id ?? '';
 });
 afterAll(async () => {
   await db.$disconnect();
@@ -72,53 +87,24 @@ afterAll(async () => {
 describe('financial statements reconcile to the ledger', () => {
   it('balance sheet balances and splits earnings at the financial-year boundary', async () => {
     const fy = financialYearOf(TODAY);
-    const today = (await api.get(`/reports/balance-sheet?asOf=${TODAY}`)).body.data;
+    const today = await balanceSheet(db, TODAY);
     expect(today.balanced).toBe(true);
-    const pl = (await api.get(`/reports/profit-loss?from=${fy.startDate}&to=${TODAY}`)).body.data;
+    const pl = await profitAndLoss(db, fy.startDate, TODAY);
     expect(today.currentYearEarnings).toBe(pl.netProfit);
 
     const lastDayPrev = addDays(fy.startDate, -1);
-    const before = (await api.get(`/reports/balance-sheet?asOf=${lastDayPrev}`)).body.data;
-    const after = (await api.get(`/reports/balance-sheet?asOf=${fy.startDate}`)).body.data;
+    const before = await balanceSheet(db, lastDayPrev);
+    const after = await balanceSheet(db, fy.startDate);
     expect(before.balanced && after.balanced).toBe(true);
     // On 1 April, last year's earnings move into "prior years"; the total cannot change.
     expect(after.financialYear).toBe(fy.label);
     expect(before.financialYear).not.toBe(fy.label);
-    const firstDay = (await api.get(`/reports/profit-loss?from=${fy.startDate}&to=${fy.startDate}`))
-      .body.data;
+    const firstDay = await profitAndLoss(db, fy.startDate, fy.startDate);
     expect(after.currentYearEarnings).toBe(firstDay.netProfit);
     expect(Number(after.priorYearsUnclosed)).toBeCloseTo(
       Number(before.currentYearEarnings) + Number(before.priorYearsUnclosed),
       2,
     );
-  });
-
-  it('cash-flow statement equals the change in cash and ignores own-account transfers', async () => {
-    const fy = financialYearOf(TODAY);
-    const cf = (await api.get(`/reports/cash-flow?from=${fy.startDate}&to=${TODAY}`)).body.data;
-    expect(cf.reconciled).toBe(true);
-    const cash = (await api.get(`/reports/cash?from=${fy.startDate}&to=${TODAY}`)).body.data;
-    expect(cf.netChange).toBe(cash.netMovement);
-
-    const banks = await db.bankAccount.findMany({ include: { account: true } });
-    const cashId = banks.find((b) => b.account.code === '1000')?.id ?? '';
-    const day = TODAY;
-    const beforeT = (await api.get(`/reports/cash-flow?from=${day}&to=${day}`)).body.data;
-    expect(
-      (
-        await api.post('/transfers', {
-          transferDate: day,
-          fromBankAccountId: bankId,
-          toBankAccountId: cashId,
-          amount: '1234.56',
-          reference: '',
-          notes: '',
-        })
-      ).status,
-    ).toBe(201);
-    const afterT = (await api.get(`/reports/cash-flow?from=${day}&to=${day}`)).body.data;
-    expect(afterT.netChange).toBe(beforeT.netChange);
-    expect(afterT.reconciled).toBe(true);
   });
 
   it('recurring revenue reflects contracts (commitments) separately from collections', async () => {
@@ -169,43 +155,6 @@ describe('financial statements reconcile to the ledger', () => {
     expect(Number(after.amc.activeContracts)).toBe(Number(before.amc.activeContracts) + 1);
     expect(after.amc.collected).toBe(before.amc.collected);
   });
-
-  it('salary summary reconciles to salary-accrual postings', async () => {
-    const month = TODAY.slice(0, 7);
-    const r = (await api.get(`/reports/salary-summary?from=${month}&to=${month}`)).body.data;
-    expect(r.reconciled).toBe(true);
-    expect(r.ledgerExpense).toBe(r.totals.expense);
-  });
-
-  it('renewal forecast projects each upcoming renewal in its month', async () => {
-    await api.post('/software-subscriptions', {
-      provider: 'Forecast',
-      product: `Tool ${uid()}`,
-      plan: '',
-      accountOwner: '',
-      amount: '500',
-      currency: 'INR',
-      amountInr: '',
-      billingInterval: 'MONTHLY',
-      startDate: TODAY,
-      renewalDate: addDays(TODAY, 1),
-      paymentMethod: 'CARD',
-      vendorId: '',
-      verticalId: '',
-      projectId: '',
-      autoRenew: true,
-      status: 'ACTIVE',
-      notes: '',
-    });
-    const f = (await api.get('/reports/renewal-forecast?months=3')).body.data;
-    const mine = f.items.filter((i: { name: string }) => i.name.startsWith('Forecast Tool'));
-    expect(mine.length).toBeGreaterThanOrEqual(3);
-    const total = f.buckets.reduce(
-      (a: number, b: { estimatedCost: string }) => a + Number(b.estimatedCost),
-      0,
-    );
-    expect(total).toBeCloseTo(Number(f.totalEstimatedCost), 2);
-  });
 });
 
 describe('email notifications and jobs', () => {
@@ -225,9 +174,9 @@ describe('email notifications and jobs', () => {
       },
       { type: 'test.alert', severity: 'INFO', title: `Info ${key}`, dedupeKey: `t:${key}:i` },
     ]);
-    const run = () => api.post('/system/jobs/notifications.email/run');
+    const run = () => runJob('notifications.email');
     const sentBefore = sent.length;
-    expect((await run()).status).toBe(200);
+    expect(await run()).toBe('ok');
     await run();
     expect(sent.length - sentBefore).toBe(1);
     expect(sent.at(-1)?.subject).toContain(`Critical ${key}`);
@@ -238,7 +187,7 @@ describe('email notifications and jobs', () => {
     await createNotifications(db, [
       { type: 'test.alert', severity: 'WARNING', title: `Warn ${key}`, dedupeKey: `t:${key}:w` },
     ]);
-    expect((await run()).status).toBe(500);
+    expect(await run()).toBe('failed');
     failSends = false;
     const count = sent.length;
     await run();
@@ -257,86 +206,17 @@ describe('email notifications and jobs', () => {
     });
   });
 
-  it('shows every job with its last run and is safe to rerun', async () => {
+  it('records every job run and is safe to rerun', async () => {
     const before = await db.notification.count();
-    expect((await api.post('/system/jobs/operations.due_reminders/run')).status).toBe(200);
+    expect(await runJob('operations.due_reminders')).toBe('ok');
     const mid = await db.notification.count();
-    expect((await api.post('/system/jobs/operations.due_reminders/run')).status).toBe(200);
+    expect(await runJob('operations.due_reminders')).toBe('ok');
     expect(await db.notification.count()).toBe(mid);
     expect(mid).toBeGreaterThanOrEqual(before);
-    const status = (await api.get('/system/jobs/status')).body.data as {
-      name: string;
-      lastRun: { status: string } | null;
-    }[];
+    const status = await jobStatuses(db);
     expect(status.find((j) => j.name === 'operations.due_reminders')?.lastRun?.status).toBe(
       'SUCCEEDED',
     );
     expect(status.map((j) => j.name)).toContain('notifications.email');
-    expect((await api.post('/system/jobs/nope/run')).status).toBe(404);
-  });
-});
-
-describe('bank statement import', () => {
-  it('imports once, keeps genuine identical rows and auto-matches only unambiguous lines', async () => {
-    // A ledger receipt with a unique amount on this bank account.
-    const unique = `${String(70000 + Math.floor(Math.random() * 9999))}.37`;
-    const c = await api.post('/clients', {
-      name: `Import Client ${uid()}`,
-      clientType: 'BUSINESS',
-      contactName: '',
-      email: '',
-      phone: '',
-      gstin: '',
-      pan: '',
-      addressLine1: '',
-      addressLine2: '',
-      city: '',
-      state: '',
-      stateCode: '',
-      postalCode: '',
-      notes: '',
-    });
-    expect(
-      (
-        await api.post('/payments', {
-          direction: 'RECEIPT',
-          partyId: c.body.data.id as string,
-          paymentDate: TODAY,
-          amount: unique,
-          bankAccountId: bankId,
-          method: 'BANK_TRANSFER',
-          reference: '',
-          notes: '',
-          allocations: [],
-        })
-      ).status,
-    ).toBe(201);
-    const ref = uid();
-    const rows = [
-      { txnDate: TODAY, description: `NEFT ${ref}`, amount: unique, reference: ref },
-      { txnDate: TODAY, description: `Bank charge ${ref}`, amount: '-11.80', reference: '' },
-      { txnDate: TODAY, description: `Bank charge ${ref}`, amount: '-11.80', reference: '' },
-    ];
-    const first = await api.post(`/bank-accounts/${bankId}/statement/import`, { rows });
-    expect(first.status).toBe(201);
-    expect(first.body.data).toEqual({ imported: 3, duplicates: 0, autoMatched: 0 });
-    const again = await api.post(`/bank-accounts/${bankId}/statement/import`, { rows });
-    expect(again.body.data).toEqual({ imported: 0, duplicates: 3, autoMatched: 0 });
-
-    const sugg = (await api.get(`/bank-accounts/${bankId}/match-suggestions`)).body.data as {
-      description: string;
-      candidates: unknown[];
-    }[];
-    expect(sugg.find((x) => x.description === `NEFT ${ref}`)?.candidates).toHaveLength(1);
-    const auto = await api.post(`/bank-accounts/${bankId}/auto-match`);
-    expect(auto.body.data.matched).toBeGreaterThanOrEqual(1);
-    const line = await db.bankStatementLine.findFirstOrThrow({
-      where: { description: `NEFT ${ref}` },
-    });
-    expect(line.matchedLineId).not.toBeNull();
-    const charges = await db.bankStatementLine.findMany({
-      where: { description: `Bank charge ${ref}` },
-    });
-    expect(charges.every((x) => x.matchedLineId === null)).toBe(true);
   });
 });

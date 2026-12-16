@@ -48,7 +48,7 @@ test.describe('websites and renewals', () => {
 
     // Run the reminder job; the bell shows the alert
     await page.goto('/settings/reminders');
-    await page.getByRole('button', { name: 'Run reminders now' }).click();
+    await page.getByRole('button', { name: 'Check expiry dates now' }).click();
     await expect(page.getByText(/new reminder/)).toBeVisible();
     await page.getByRole('button', { name: /^Notifications/ }).click();
     await expect(
@@ -56,13 +56,14 @@ test.describe('websites and renewals', () => {
     ).toBeVisible();
     await page.keyboard.press('Escape');
 
-    // Renew from the registry
-    await page.goto('/infrastructure/renewals');
+    // Renew from the website page (the old Renewals page was removed, 2026-12-16)
+    await page.goto('/infrastructure/websites');
+    await page.getByRole('link', { name: site }).click();
     const row = page.getByRole('row', { name: new RegExp(domain) });
     await row.getByRole('button', { name: 'Renew' }).click();
     await page.getByLabel(/New expiry date/).fill(inDays(370));
     await page.getByRole('button', { name: 'Record renewal' }).click();
-    await expect(page.getByRole('row', { name: new RegExp(domain) })).toHaveCount(0);
+    await expect(page.getByText('5d left')).toHaveCount(0);
 
     // History and attachment on the website page
     await page.goto('/infrastructure/websites');

@@ -44,11 +44,12 @@ test.describe('income workflow', () => {
     await page.getByRole('button', { name: 'Record receipt' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Receipt RCT\//);
 
-    // Receivables reconcile and include the client
+    // Receivables on the Sales page reconcile and include the client
     await page
       .getByRole('navigation', { name: 'Main' })
-      .getByRole('link', { name: 'Receivables' })
+      .getByRole('link', { name: 'Sales' })
       .click();
+    await page.getByRole('tab', { name: 'Receivables' }).click();
     await expect(page.getByText('Reconciled to ledger')).toBeVisible();
     await expect(page.getByRole('link', { name })).toBeVisible();
 

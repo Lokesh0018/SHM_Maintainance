@@ -1,33 +1,15 @@
 import { PERMISSIONS, type Permission } from '@businessos/shared';
 import {
-  ShoppingBag,
-  ArrowLeftRight,
-  BookOpen,
-  Globe,
-  CalendarClock,
-  Wrench,
-  Bell,
-  CalendarRange as CalendarForecast,
-  Activity,
-  BarChart3,
-  Landmark as BalanceIcon,
-  Repeat2,
-  Cog,
-  AppWindow,
-  Building2,
-  Factory,
   GraduationCap,
-  Megaphone,
-  Repeat,
   HandCoins,
-  Hourglass,
-  Landmark,
   LayoutDashboard,
-  Scale,
+  Megaphone,
+  Package,
+  Server,
+  ShoppingBag,
+  Globe,
   Settings,
-  TrendingUp,
   Users,
-  Wallet,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -46,35 +28,47 @@ export interface NavSection {
 }
 
 /**
- * Hidden from the menu at the owner's request (2026-12-15), pages still reachable by link (from
- * notifications, reports and payments): Pipeline, Employees, Payroll, AMC Contracts and
- * Maintenance Plans. Removed completely: Quotations, Sales Orders and Invoices (2026-12-15);
- * the Accounting section and Audit Logs (2026-12-16). Vendors, Purchase Orders, Bills and Payables
- * are tabs of the single Purchases page.
- *
- * Only modules that actually work are listed. Each phase adds its modules here
- * (docs/BUSINESSOS_MASTER_PLAN.md §6, deviation X5: no placeholder navigation).
+ * The owner's scope (2026-12-16): dashboard, websites, clients, sales (income and receipts),
+ * expenses & purchases, website/app packages, digital marketing and training revenue. Everything
+ * else was removed from the application.
  */
 export const NAV_SECTIONS: NavSection[] = [
   {
     label: null,
+    items: [{ label: 'Dashboard', to: '/', icon: LayoutDashboard, end: true }],
+  },
+  {
+    label: 'Websites',
     items: [
-      { label: 'Dashboard', to: '/', icon: LayoutDashboard, end: true },
       { label: 'Websites', to: '/websites', icon: Globe, permission: PERMISSIONS.INFRA_READ },
+      {
+        label: 'Manage websites',
+        to: '/infrastructure/websites',
+        icon: Server,
+        permission: PERMISSIONS.INFRA_READ,
+      },
     ],
   },
   {
-    label: 'Sales & Purchases',
+    label: 'Business',
     items: [
       { label: 'Clients', to: '/clients', icon: Users, permission: PERMISSIONS.CLIENTS_READ },
+      { label: 'Sales', to: '/sales', icon: HandCoins, permission: PERMISSIONS.PAYMENTS_READ },
+      { label: 'Packages', to: '/packages', icon: Package, permission: PERMISSIONS.AMC_READ },
       {
-        label: 'Receivables',
-        to: '/finance/receivables',
-        icon: Hourglass,
-        permission: PERMISSIONS.REPORTS_READ,
+        label: 'Digital Marketing',
+        to: '/marketing',
+        icon: Megaphone,
+        permission: PERMISSIONS.MARKETING_READ,
       },
       {
-        label: 'Purchases',
+        label: 'Training',
+        to: '/training',
+        icon: GraduationCap,
+        permission: PERMISSIONS.TRAINING_READ,
+      },
+      {
+        label: 'Expenses & Purchases',
         to: '/purchases',
         icon: ShoppingBag,
         permission: PERMISSIONS.PURCHASES_READ,
@@ -82,166 +76,8 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    label: 'Tools',
+    label: null,
     items: [
-      {
-        label: 'Software',
-        to: '/software',
-        icon: AppWindow,
-        permission: PERMISSIONS.SOFTWARE_READ,
-      },
-    ],
-  },
-  {
-    label: 'Websites & Infrastructure',
-    items: [
-      {
-        label: 'Manage Websites',
-        to: '/infrastructure/websites',
-        icon: Globe,
-        permission: PERMISSIONS.INFRA_READ,
-      },
-      {
-        label: 'Renewals & Expiry',
-        to: '/infrastructure/renewals',
-        icon: CalendarClock,
-        permission: PERMISSIONS.INFRA_READ,
-      },
-      {
-        label: 'Maintenance Logs',
-        to: '/infrastructure/maintenance',
-        icon: Wrench,
-        permission: PERMISSIONS.INFRA_READ,
-      },
-    ],
-  },
-  {
-    label: 'Projects & Services',
-    items: [
-      { label: 'Projects', to: '/projects', icon: Factory, permission: PERMISSIONS.PROJECTS_READ },
-      {
-        label: 'Digital Marketing',
-        to: '/marketing/contracts',
-        icon: Megaphone,
-        permission: PERMISSIONS.MARKETING_READ,
-      },
-      {
-        label: 'Training Batches',
-        to: '/training/batches',
-        icon: GraduationCap,
-        permission: PERMISSIONS.TRAINING_READ,
-      },
-      {
-        label: 'Institutions & Courses',
-        to: '/training/catalog',
-        icon: Building2,
-        permission: PERMISSIONS.TRAINING_READ,
-      },
-    ],
-  },
-  {
-    label: 'Banking',
-    items: [
-      {
-        label: 'Payments',
-        to: '/finance/payments',
-        icon: HandCoins,
-        permission: PERMISSIONS.PAYMENTS_READ,
-      },
-      {
-        label: 'Bank & Cash',
-        to: '/finance/bank-accounts',
-        icon: Landmark,
-        permission: PERMISSIONS.BANKING_READ,
-      },
-      {
-        label: 'Transfers',
-        to: '/finance/transfers',
-        icon: ArrowLeftRight,
-        permission: PERMISSIONS.BANKING_READ,
-      },
-      {
-        label: 'Razorpay',
-        to: '/finance/razorpay',
-        icon: Repeat,
-        permission: PERMISSIONS.GATEWAY_READ,
-      },
-    ],
-  },
-  {
-    label: 'Reports',
-    items: [
-      {
-        label: 'Profit & Loss',
-        to: '/finance/profit-loss',
-        icon: TrendingUp,
-        permission: PERMISSIONS.REPORTS_READ,
-      },
-      {
-        label: 'Cash Receipts & Payments',
-        to: '/finance/cash',
-        icon: Wallet,
-        permission: PERMISSIONS.REPORTS_READ,
-      },
-      {
-        label: 'Balance Sheet',
-        to: '/finance/balance-sheet',
-        icon: BalanceIcon,
-        permission: PERMISSIONS.REPORTS_READ,
-      },
-      {
-        label: 'Cash Flow',
-        to: '/finance/cash-flow',
-        icon: Activity,
-        permission: PERMISSIONS.REPORTS_READ,
-      },
-      {
-        label: 'Recurring Revenue',
-        to: '/finance/recurring-revenue',
-        icon: Repeat2,
-        permission: PERMISSIONS.REPORTS_READ,
-      },
-      {
-        label: 'Renewal Forecast',
-        to: '/finance/renewal-forecast',
-        icon: CalendarForecast,
-        permission: PERMISSIONS.REPORTS_READ,
-      },
-      {
-        label: 'Salary Summary',
-        to: '/finance/salary-summary',
-        icon: BarChart3,
-        permission: PERMISSIONS.HR_READ,
-      },
-      {
-        label: 'Trial Balance',
-        to: '/finance/trial-balance',
-        icon: Scale,
-        permission: PERMISSIONS.LEDGER_READ,
-      },
-      {
-        label: 'General Ledger',
-        to: '/finance/general-ledger',
-        icon: BookOpen,
-        permission: PERMISSIONS.LEDGER_READ,
-      },
-    ],
-  },
-  {
-    label: 'Administration',
-    items: [
-      {
-        label: 'Notifications',
-        to: '/notifications',
-        icon: Bell,
-        permission: PERMISSIONS.NOTIFICATIONS_READ,
-      },
-      {
-        label: 'Background Jobs',
-        to: '/system/jobs',
-        icon: Cog,
-        permission: PERMISSIONS.SYSTEM_STATUS_READ,
-      },
       { label: 'Settings', to: '/settings', icon: Settings, permission: PERMISSIONS.SETTINGS_READ },
     ],
   },

@@ -16,14 +16,14 @@ export function SheetContent({ className, children, ...props }: ComponentProps<t
       <D.Overlay className="fixed inset-0 z-40 bg-navy/40 data-[state=open]:animate-in" />
       <D.Content
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-navy text-white shadow-xl outline-none',
+          'fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-surface-raised text-foreground shadow-xl outline-none',
           className,
         )}
         {...props}
       >
         {children}
         <D.Close
-          className="absolute right-3 top-3 rounded-md p-1.5 text-white/70 hover:bg-white/10 hover:text-white"
+          className="absolute right-3 top-3 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
           aria-label="Close navigation"
         >
           <X className="size-4" />

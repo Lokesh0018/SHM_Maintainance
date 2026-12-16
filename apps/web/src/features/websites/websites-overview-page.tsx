@@ -800,11 +800,7 @@ function RenewalSchedule({ rows }: { rows: AssetRow[] }) {
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? rows : rows.slice(0, ROW_PAGE);
   return (
-    <Tile
-      title="Renewal schedule"
-      description="Everything above, soonest expiry first"
-      link={{ to: '/infrastructure/renewals', label: 'Renewals & Expiry' }}
-    >
+    <Tile title="Renewal schedule" description="Everything above, soonest expiry first">
       <div className="-mx-5 overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm">
           <thead className="text-left text-xs uppercase tracking-wide text-muted-foreground">

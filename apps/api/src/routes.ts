@@ -5,7 +5,6 @@ import { phase8Routes } from './modules/phase8.routes.js';
 import { resourceRoutes } from './modules/resources.routes.js';
 import { costRoutes } from './modules/costs/costs.routes.js';
 import { operationsRoutes } from './modules/operations.routes.js';
-import { auditRoutes } from './modules/audit/audit.routes.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { ledgerRoutes } from './modules/ledger/ledger.routes.js';
@@ -27,7 +26,6 @@ export const allRoutes: readonly AnyRoute[] = [
   ...authRoutes,
   ...systemRoutes,
   ...settingsRoutes,
-  ...auditRoutes,
   ...ledgerRoutes,
   ...partyRoutes,
   ...invoiceRoutes,

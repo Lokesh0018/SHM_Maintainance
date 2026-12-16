@@ -12,7 +12,6 @@ import {
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   ArrowDownLeft,
-  ArrowRight,
   ArrowUpRight,
   BarChart3,
   CheckCircle2,
@@ -634,12 +633,6 @@ function RevenueMix({ d }: { d: DashboardDto }) {
               </li>
             ))}
           </ul>
-          <Link
-            to="/finance/profit-loss"
-            className="mt-4 inline-flex cursor-pointer items-center gap-1 self-start text-xs font-medium text-primary hover:underline"
-          >
-            Profit &amp; loss <ArrowRight className="size-3" aria-hidden />
-          </Link>
         </>
       )}
     </Tile>
@@ -899,7 +892,7 @@ function UpcomingRenewals() {
     <Tile
       title="Renewals"
       description="Due in the next 90 days, by type"
-      link={{ to: '/infrastructure/renewals', label: 'All' }}
+      link={{ to: '/websites', label: 'Websites' }}
     >
       {q.isPending ? (
         <Skeleton className="h-56 rounded-xl" />
@@ -947,11 +940,7 @@ function UpcomingRenewals() {
               return (
                 <li key={`${a.type}-${a.id}`}>
                   <Link
-                    to={
-                      a.website
-                        ? `/infrastructure/websites/${a.website.id}`
-                        : '/infrastructure/renewals'
-                    }
+                    to={a.website ? `/infrastructure/websites/${a.website.id}` : '/websites'}
                     className="flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2 transition-colors duration-200 hover:bg-surface"
                   >
                     <span
@@ -986,7 +975,7 @@ function AgeingCard({ d }: { d: DashboardDto }) {
     <Tile
       title="Receivables ageing"
       description={`Owed by clients, as of ${formatDate(d.to)}`}
-      link={{ to: '/finance/receivables', label: 'Details' }}
+      link={{ to: '/sales?tab=receivables', label: 'Details' }}
     >
       <AgeingBars buckets={d.receivablesAgeing} />
     </Tile>
@@ -1038,7 +1027,7 @@ function ExpensesCard({ d }: { d: DashboardDto }) {
     <Tile
       title="Top expenses"
       description="Largest expense accounts in the period"
-      link={{ to: '/finance/profit-loss', label: 'P&L' }}
+      link={{ to: '/purchases', label: 'Purchases' }}
     >
       {items.length === 0 ? (
         <p className="py-10 text-center text-sm text-muted-foreground">No expenses recognised.</p>
@@ -1066,12 +1055,7 @@ function ExpensesCard({ d }: { d: DashboardDto }) {
 
 function RecentCard({ d, className }: { d: DashboardDto; className?: string }) {
   return (
-    <Tile
-      className={className}
-      title="Recently posted"
-      description="Latest ledger entries"
-      link={{ to: '/finance/general-ledger', label: 'General ledger' }}
-    >
+    <Tile className={className} title="Recently posted" description="Latest ledger entries">
       {d.recent.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">Nothing posted yet.</p>
       ) : (

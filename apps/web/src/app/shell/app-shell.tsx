@@ -64,17 +64,19 @@ export function AppShell() {
       {/* Desktop sidebar */}
       <aside
         className={cn(
-          'sticky top-0 hidden h-dvh shrink-0 flex-col bg-navy transition-[width] duration-200 lg:flex print:!hidden',
-          collapsed ? 'w-[68px]' : 'w-60',
+          'sticky top-0 hidden h-dvh shrink-0 p-3 pr-0 transition-[width] duration-200 lg:block print:!hidden',
+          collapsed ? 'w-[84px]' : 'w-64',
         )}
       >
-        <Brand
-          collapsed={collapsed}
-          onExpand={() => setCollapsed(false)}
-          onCollapse={() => setCollapsed(true)}
-        />
-        <div className="no-scrollbar mt-2 flex-1 overflow-y-auto pb-3">
-          <SidebarNav user={user} collapsed={collapsed} />
+        <div className="flex h-full flex-col rounded-3xl border border-border/70 bg-surface-raised shadow-[0_1px_2px_rgb(15_23_42/0.04),0_12px_32px_-16px_rgb(15_23_42/0.14)]">
+          <Brand
+            collapsed={collapsed}
+            onExpand={() => setCollapsed(false)}
+            onCollapse={() => setCollapsed(true)}
+          />
+          <div className="no-scrollbar mt-1 flex-1 overflow-y-auto pb-4">
+            <SidebarNav user={user} collapsed={collapsed} />
+          </div>
         </div>
       </aside>
 
@@ -91,7 +93,7 @@ export function AppShell() {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 print:hidden items-center gap-3 border-b bg-surface-raised/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-surface-raised/80 lg:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 bg-canvas/85 px-4 backdrop-blur supports-[backdrop-filter]:bg-canvas/70 lg:px-8 print:hidden">
           <Button
             variant="ghost"
             size="icon-sm"

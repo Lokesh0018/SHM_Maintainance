@@ -13,9 +13,6 @@ export const ATTACHMENT_ENTITY_TYPES = [
   'client',
   'vendor',
   'purchase_order',
-  'quotation',
-  'software_subscription',
-  'employee',
 ] as const;
 export type AttachmentEntityType = (typeof ATTACHMENT_ENTITY_TYPES)[number];
 

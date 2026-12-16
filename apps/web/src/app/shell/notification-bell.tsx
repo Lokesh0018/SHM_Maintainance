@@ -2,7 +2,7 @@ import { PERMISSIONS, type NotificationDto } from '@businessos/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Bell, CheckCheck, Info } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { api } from '@/lib/api';
@@ -118,15 +118,6 @@ export function NotificationBell() {
             </li>
           ))}
         </ul>
-        <div className="border-t px-4 py-2 text-center">
-          <Link
-            to="/notifications"
-            className="text-sm font-medium text-primary hover:underline"
-            onClick={() => setOpen(false)}
-          >
-            View all
-          </Link>
-        </div>
       </PopoverContent>
     </Popover>
   );

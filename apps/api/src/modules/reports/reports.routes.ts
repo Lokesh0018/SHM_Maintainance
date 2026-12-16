@@ -5,7 +5,7 @@ import {
   dateRangeQuerySchema,
 } from '@businessos/shared';
 import { defineRoute, type AnyRoute } from '../../http/route.js';
-import { ageing, cashReport, dashboard, profitAndLoss } from './reports.service.js';
+import { ageing, dashboard } from './reports.service.js';
 
 const access = { kind: 'permission', permission: PERMISSIONS.REPORTS_READ } as const;
 const tags = ['Reports'];
@@ -42,28 +42,6 @@ export const reportRoutes: AnyRoute[] = [
     query: asOfQuerySchema,
     async handler({ deps, query }) {
       return { data: await ageing(deps.db, 'PAYABLES', query.asOf) };
-    },
-  }),
-  defineRoute({
-    method: 'get',
-    path: '/reports/profit-loss',
-    summary: 'Accrual profit and loss',
-    tags,
-    access,
-    query: dateRangeQuerySchema,
-    async handler({ deps, query }) {
-      return { data: await profitAndLoss(deps.db, query.from, query.to) };
-    },
-  }),
-  defineRoute({
-    method: 'get',
-    path: '/reports/cash',
-    summary: 'Cash receipts and payments (actual money movement)',
-    tags,
-    access,
-    query: dateRangeQuerySchema,
-    async handler({ deps, query }) {
-      return { data: await cashReport(deps.db, query.from, query.to) };
     },
   }),
 ];

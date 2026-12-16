@@ -4,9 +4,8 @@ import type { Tx } from '../../lib/db.js';
 import { dateFromIso, isoFromDate } from '../../lib/dates.js';
 import { AppError, Errors } from '../../lib/errors.js';
 import type { RequestMeta } from '../../http/route.js';
-import { recordAudit, toAuditJson } from '../audit/audit.service.js';
+import { recordAudit } from '../audit/audit.service.js';
 import { lockOpenPeriodFor } from './periods.service.js';
-import { controlAccountIds } from './roles.service.js';
 import {
   reversalLines,
   validatePostingLines,
@@ -82,29 +81,6 @@ async function assertPostableAccounts(tx: Tx, lines: readonly NormalizedLine[]):
       'Some lines use accounts that cannot be posted to.',
       problems,
     );
-}
-
-/** Manual journals may not touch control accounts (receivables, payables, advances). */
-async function assertNoControlAccounts(tx: Tx, lines: readonly NormalizedLine[]): Promise<void> {
-  const controls = await controlAccountIds(tx);
-  const problems = lines
-    .map((l, i) =>
-      controls.has(l.accountId)
-        ? {
-            path: `lines.${i}.accountId`,
-            message: 'Control account: use invoices, bills or payments instead.',
-          }
-        : null,
-    )
-    .filter((p): p is { path: string; message: string } => p !== null);
-  if (problems.length > 0) {
-    throw new AppError(
-      422,
-      'BUSINESS_RULE',
-      'Receivable, payable and advance accounts change only through invoices, bills and payments.',
-      problems,
-    );
-  }
 }
 
 async function insertDraft(
@@ -186,7 +162,6 @@ async function finalize(tx: Tx, entryId: string, actor: PostingActor): Promise<P
     })),
   );
   await assertPostableAccounts(tx, lines);
-  if (entry.sourceType === 'MANUAL_JOURNAL') await assertNoControlAccounts(tx, lines);
   const periodId = await lockOpenPeriodFor(tx, entryDate);
   const { value, fyShort } = await nextDocumentNumber(tx, 'JOURNAL', entryDate);
   const entryNumber = formatJournalNumber(value, fyShort);
@@ -238,147 +213,6 @@ export async function postEntry(
   const id = uuidv7();
   await insertDraft(tx, id, req, lines, totalDebit, actor.userId);
   return finalize(tx, id, actor);
-}
-
-/** Posts an existing manual draft. */
-export async function postDraft(
-  tx: Tx,
-  entryId: string,
-  actor: PostingActor,
-): Promise<PostedEntry> {
-  // Lock the draft row so two concurrent "post" clicks cannot both proceed.
-  await tx.$queryRaw`SELECT id FROM journal_entries WHERE id = ${entryId} FOR UPDATE`;
-  return finalize(tx, entryId, actor);
-}
-
-/** Creates a manual draft (validated for balance, not yet posted). */
-export async function createManualDraft(
-  tx: Tx,
-  input: { entryDate: string; description: string; lines: PostingLine[] },
-  actor: PostingActor,
-): Promise<string> {
-  assertDate(input.entryDate);
-  const { lines, totalDebit } = validatePostingLines(input.lines);
-  await assertPostableAccounts(tx, lines);
-  await assertNoControlAccounts(tx, lines);
-  const id = uuidv7();
-  await insertDraft(
-    tx,
-    id,
-    { ...input, sourceType: 'MANUAL_JOURNAL', sourceId: id, postingEvent: 'MANUAL' },
-    lines,
-    totalDebit,
-    actor.userId,
-  );
-  await recordAudit(
-    tx,
-    {
-      actorUserId: actor.userId,
-      action: 'ledger.journal_draft_created',
-      entityType: 'journal_entry',
-      entityId: id,
-      after: toAuditJson(input),
-    },
-    actor.meta,
-  );
-  return id;
-}
-
-export async function updateManualDraft(
-  tx: Tx,
-  entryId: string,
-  input: { entryDate: string; description: string; lines: PostingLine[] },
-  actor: PostingActor,
-): Promise<void> {
-  assertDate(input.entryDate);
-  await tx.$queryRaw`SELECT id FROM journal_entries WHERE id = ${entryId} FOR UPDATE`;
-  const entry = await tx.journalEntry.findUnique({
-    where: { id: entryId },
-    include: { lines: true },
-  });
-  if (!entry) throw Errors.notFound('Journal entry');
-  if (entry.status !== 'DRAFT')
-    throw new AppError(
-      409,
-      'LEDGER_IMMUTABLE',
-      'Posted entries cannot be edited. Reverse the entry instead.',
-    );
-  if (entry.sourceType !== 'MANUAL_JOURNAL')
-    throw Errors.businessRule('Only manual journal drafts can be edited.');
-
-  const { lines, totalDebit } = validatePostingLines(input.lines);
-  await assertPostableAccounts(tx, lines);
-  await assertNoControlAccounts(tx, lines);
-  await tx.journalLine.deleteMany({ where: { journalEntryId: entryId } });
-  await tx.journalEntry.update({
-    where: { id: entryId },
-    data: {
-      entryDate: dateFromIso(input.entryDate),
-      description: input.description,
-      totalDebit,
-      lines: {
-        create: lines.map((l, i) => ({
-          lineNo: i + 1,
-          accountId: l.accountId,
-          debit: l.debit,
-          credit: l.credit,
-          description: l.description,
-          verticalId: l.verticalId,
-        })),
-      },
-    },
-  });
-  await recordAudit(
-    tx,
-    {
-      actorUserId: actor.userId,
-      action: 'ledger.journal_draft_updated',
-      entityType: 'journal_entry',
-      entityId: entryId,
-      before: {
-        entryDate: isoFromDate(entry.entryDate),
-        description: entry.description,
-        lines: entry.lines.map((l) => ({
-          accountId: l.accountId,
-          debit: l.debit.toFixed(2),
-          credit: l.credit.toFixed(2),
-        })),
-      },
-      after: toAuditJson(input),
-    },
-    actor.meta,
-  );
-}
-
-export async function deleteManualDraft(
-  tx: Tx,
-  entryId: string,
-  actor: PostingActor,
-): Promise<void> {
-  await tx.$queryRaw`SELECT id FROM journal_entries WHERE id = ${entryId} FOR UPDATE`;
-  const entry = await tx.journalEntry.findUnique({ where: { id: entryId } });
-  if (!entry) throw Errors.notFound('Journal entry');
-  if (entry.status !== 'DRAFT')
-    throw new AppError(
-      409,
-      'LEDGER_IMMUTABLE',
-      'Posted entries cannot be deleted. Reverse the entry instead.',
-    );
-  if (entry.sourceType !== 'MANUAL_JOURNAL')
-    throw Errors.businessRule('Only manual journal drafts can be deleted.');
-  await tx.journalLine.deleteMany({ where: { journalEntryId: entryId } });
-  await tx.journalEntry.delete({ where: { id: entryId } });
-  await recordAudit(
-    tx,
-    {
-      actorUserId: actor.userId,
-      action: 'ledger.journal_draft_deleted',
-      entityType: 'journal_entry',
-      entityId: entryId,
-      before: { description: entry.description },
-    },
-    actor.meta,
-  );
 }
 
 /**

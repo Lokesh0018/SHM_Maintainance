@@ -224,7 +224,6 @@ export async function getPurchaseOrder(db: Db, id: string): Promise<PurchaseOrde
       id: l.id,
       lineNo: l.lineNo,
       description: l.description,
-      verticalId: '',
       accountId: l.accountId,
       accountName: `${l.account.code} ${l.account.name}`,
       quantity: new Decimal(l.quantity.toFixed(3)).toString(),

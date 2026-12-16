@@ -26,9 +26,9 @@ export function SidebarNav({
           <div key={section.label ?? i} className="flex flex-col gap-0.5">
             {section.label &&
               (collapsed ? (
-                <div className="mx-2 mb-1 h-px bg-white/10" aria-hidden />
+                <div className="mx-2 mb-1 h-px bg-border" aria-hidden />
               ) : (
-                <p className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-white/45">
+                <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
                   {section.label}
                 </p>
               ))}
@@ -41,11 +41,11 @@ export function SidebarNav({
                   aria-label={collapsed ? item.label : undefined}
                   className={({ isActive }) =>
                     cn(
-                      'group flex h-9 items-center gap-3 rounded-md px-2.5 text-[13.5px] font-medium transition-colors',
+                      'group flex h-10 items-center gap-3 rounded-xl px-3 text-[13.5px] font-medium transition-colors duration-200',
                       collapsed && 'justify-center px-0',
                       isActive
-                        ? 'bg-white/12 text-white'
-                        : 'text-white/70 hover:bg-white/6 hover:text-white',
+                        ? 'bg-primary text-white shadow-[0_8px_20px_-8px_rgb(27_111_209/0.7)]'
+                        : 'text-muted-foreground hover:bg-surface hover:text-foreground',
                     )
                   }
                 >
@@ -54,7 +54,9 @@ export function SidebarNav({
                       <item.icon
                         className={cn(
                           'size-[18px] shrink-0',
-                          isActive ? 'text-[#5aa9ff]' : 'text-white/55 group-hover:text-white/80',
+                          isActive
+                            ? 'text-white'
+                            : 'text-muted-foreground group-hover:text-primary',
                         )}
                         aria-hidden
                       />
@@ -88,16 +90,16 @@ export function Brand({
     <img
       src="/brand/shm-mark.webp"
       alt={onExpand && collapsed ? '' : 'SHM Technologies'}
-      className="size-8 shrink-0 rounded-full bg-white p-0.5"
+      className="size-9 shrink-0 rounded-xl bg-white p-0.5 shadow-xs ring-1 ring-border"
     />
   );
   return (
-    <div className={cn('flex h-14 items-center gap-2.5 px-4', collapsed && 'justify-center px-0')}>
+    <div className={cn('flex h-16 items-center gap-2.5 px-4', collapsed && 'justify-center px-0')}>
       {collapsed && onExpand ? (
         <button
           type="button"
           onClick={onExpand}
-          className="rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           aria-label="Expand sidebar"
           aria-expanded={false}
         >
@@ -108,15 +110,15 @@ export function Brand({
       )}
       {!collapsed && (
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-sm font-semibold text-white">BusinessOS</p>
-          <p className="truncate text-[11px] text-white/55">SHM Technologies</p>
+          <p className="truncate text-sm font-semibold text-foreground">BusinessOS</p>
+          <p className="truncate text-[11px] text-muted-foreground">SHM Technologies</p>
         </div>
       )}
       {!collapsed && onCollapse && (
         <button
           type="button"
           onClick={onCollapse}
-          className="flex size-7 shrink-0 items-center justify-center rounded-md text-white/60 hover:bg-white/6 hover:text-white"
+          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
           aria-label="Collapse sidebar"
           aria-expanded
         >

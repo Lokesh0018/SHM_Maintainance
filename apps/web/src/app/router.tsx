@@ -31,15 +31,14 @@ function page(
 }
 
 const P = PERMISSIONS;
+const redirect = (path: string, to: string): RouteObject => ({
+  path,
+  element: <Navigate to={to} replace />,
+});
+
+/** Detail and form pages under /finance (their lists live on the Sales and Purchases pages). */
 const financeRoutes: RouteObject[] = [
-  page('general-ledger', 'General Ledger', P.LEDGER_READ, () =>
-    import('@/features/finance/general-ledger-page').then((m) => m.GeneralLedgerPage),
-  ),
-  page('trial-balance', 'Trial Balance', P.LEDGER_READ, () =>
-    import('@/features/finance/trial-balance-page').then((m) => m.TrialBalancePage),
-  ),
-  // Vendor bills (list lives on the Purchases page). Invoice pages were removed (2026-12-15).
-  { path: 'bills', element: <Navigate to="/purchases?tab=bills" replace /> },
+  redirect('bills', '/purchases?tab=bills'),
   ...['bills/new', 'bills/:id'].map((path) =>
     page(path, path.endsWith('new') ? 'New bill' : 'Bill', P.PURCHASES_READ, async () => {
       const [{ DocumentPage }, { BILL_CONFIG }] = await Promise.all([
@@ -49,107 +48,108 @@ const financeRoutes: RouteObject[] = [
       return () => <DocumentPage key={path} config={BILL_CONFIG} />;
     }),
   ),
-  page('payments', 'Payments', P.PAYMENTS_READ, () =>
-    import('@/features/payments/payments-page').then((m) => m.PaymentsPage),
-  ),
-  page('payments/new', 'Record payment', P.PAYMENTS_WRITE, () =>
-    import('@/features/payments/record-payment-page').then((m) => m.RecordPaymentPage),
-  ),
-  page('payments/:id', 'Payment', P.PAYMENTS_READ, () =>
-    import('@/features/payments/payment-page').then((m) => m.PaymentPage),
-  ),
-  page('bank-accounts', 'Bank & Cash', P.BANKING_READ, () =>
-    import('@/features/banking/bank-accounts-page').then((m) => m.BankAccountsPage),
-  ),
-  page('bank-accounts/:id', 'Reconciliation', P.BANKING_READ, () =>
-    import('@/features/banking/bank-account-page').then((m) => m.BankAccountPage),
-  ),
-  page('transfers', 'Transfers', P.BANKING_READ, () =>
-    import('@/features/banking/transfers-page').then((m) => m.TransfersPage),
-  ),
-  page('receivables', 'Receivables', P.REPORTS_READ, async () => {
-    const { AgeingPage } = await import('@/features/reports/ageing-page');
-    return () => <AgeingPage kind="RECEIVABLES" />;
-  }),
-  { path: 'payables', element: <Navigate to="/purchases?tab=payables" replace /> },
-  page('profit-loss', 'Profit & Loss', P.REPORTS_READ, () =>
-    import('@/features/reports/profit-loss-page').then((m) => m.ProfitLossPage),
-  ),
-  page('cash', 'Cash Receipts & Payments', P.REPORTS_READ, () =>
-    import('@/features/reports/cash-report-page').then((m) => m.CashReportPage),
-  ),
-  { path: 'purchase-orders', element: <Navigate to="/purchases?tab=orders" replace /> },
+  redirect('purchase-orders', '/purchases?tab=orders'),
   page('purchase-orders/new', 'New purchase order', P.PURCHASES_WRITE, () =>
     import('@/features/purchases/purchase-order-pages').then((m) => m.NewPurchaseOrderPage),
   ),
   page('purchase-orders/:id', 'Purchase order', P.PURCHASES_READ, () =>
     import('@/features/purchases/purchase-order-pages').then((m) => m.PurchaseOrderPage),
   ),
-  ...(
-    [
-      ['balance-sheet', 'Balance Sheet', 'BalanceSheetPage'],
-      ['cash-flow', 'Cash Flow', 'CashFlowPage'],
-      ['recurring-revenue', 'Recurring Revenue', 'RecurringRevenuePage'],
-      ['renewal-forecast', 'Renewal Forecast', 'RenewalForecastPage'],
-    ] as const
-  ).map(([path, label, name]) =>
-    page(path, label, P.REPORTS_READ, () =>
-      import('@/features/reports/statements-pages').then((m) => m[name]),
+  redirect('payables', '/purchases?tab=payables'),
+  redirect('receivables', '/sales?tab=receivables'),
+  redirect('payments', '/sales?tab=receipts&direction=RECEIPT'),
+  page('payments/new', 'Record payment', P.PAYMENTS_WRITE, () =>
+    import('@/features/payments/record-payment-page').then((m) => m.RecordPaymentPage),
+  ),
+  page('payments/:id', 'Payment', P.PAYMENTS_READ, () =>
+    import('@/features/payments/payment-page').then((m) => m.PaymentPage),
+  ),
+];
+
+const partyRoutes: RouteObject[] = [
+  page('clients', 'Clients', P.CLIENTS_READ, async () => {
+    const [{ PartiesPage }, { CLIENT_CONFIG }] = await Promise.all([
+      import('@/features/parties/parties-page'),
+      import('@/features/parties/config'),
+    ]);
+    return () => <PartiesPage config={CLIENT_CONFIG} />;
+  }),
+  ...(['clients', 'vendors'] as const).map((kind) =>
+    page(
+      `${kind}/:id`,
+      kind === 'clients' ? 'Client' : 'Vendor',
+      kind === 'clients' ? P.CLIENTS_READ : P.VENDORS_READ,
+      async () => {
+        const [{ PartyDetailPage }, cfg] = await Promise.all([
+          import('@/features/parties/party-detail-page'),
+          import('@/features/parties/config'),
+        ]);
+        const config = kind === 'clients' ? cfg.CLIENT_CONFIG : cfg.VENDOR_CONFIG;
+        return () => <PartyDetailPage config={config} />;
+      },
     ),
   ),
-  page('salary-summary', 'Salary Summary', P.HR_READ, () =>
-    import('@/features/reports/statements-pages').then((m) => m.SalarySummaryPage),
-  ),
-  page('razorpay', 'Razorpay', P.GATEWAY_READ, () =>
-    import('@/features/razorpay/razorpay-page').then((m) => m.RazorpayPage),
-  ),
+  redirect('vendors', '/purchases?tab=vendors'),
 ];
 
-const sales = () => import('@/features/sales/sales-pages');
-const people = () => import('@/features/people/people-pages');
-const resourceRoutes: RouteObject[] = [
+const sectionRoutes: RouteObject[] = [
+  page('websites', 'Websites', P.INFRA_READ, () =>
+    import('@/features/websites/websites-overview-page').then((m) => m.WebsitesOverviewPage),
+  ),
   {
-    path: 'sales',
-    handle: crumb('Sales'),
+    path: 'infrastructure',
+    handle: crumb('Websites'),
     children: [
-      { index: true, element: <Navigate to="pipeline" replace /> },
-      page('pipeline', 'Pipeline', P.CRM_READ, () => sales().then((m) => m.PipelinePage)),
-      page('leads/:id', 'Lead', P.CRM_READ, () => sales().then((m) => m.LeadPage)),
+      { index: true, element: <Navigate to="/websites" replace /> },
+      page('websites', 'Manage websites', P.INFRA_READ, () =>
+        import('@/features/infrastructure/websites-page').then((m) => m.WebsitesPage),
+      ),
+      page('websites/:id', 'Website', P.INFRA_READ, () =>
+        import('@/features/infrastructure/website-page').then((m) => m.WebsitePage),
+      ),
+      redirect('renewals', '/websites'),
+      redirect('maintenance', '/websites'),
     ],
   },
+  page('sales', 'Sales', P.PAYMENTS_READ, () =>
+    import('@/features/sales/sales-page').then((m) => m.SalesPage),
+  ),
+  page('purchases', 'Expenses & Purchases', P.PURCHASES_READ, () =>
+    import('@/features/purchases/purchases-page').then((m) => m.PurchasesPage),
+  ),
+  page('packages', 'Packages', P.AMC_READ, () =>
+    import('@/features/amc/packages-page').then((m) => m.PackagesPage),
+  ),
   {
-    path: 'people',
-    handle: crumb('People'),
+    path: 'amc',
+    handle: crumb('Packages'),
     children: [
-      { index: true, element: <Navigate to="employees" replace /> },
-      page('employees', 'Employees', P.HR_READ, () => people().then((m) => m.EmployeesPage)),
-      page('employees/:id', 'Employee', P.HR_READ, () => people().then((m) => m.EmployeePage)),
-      page('payroll', 'Payroll', P.HR_READ, () => people().then((m) => m.PayrollPage)),
+      { index: true, element: <Navigate to="/packages" replace /> },
+      redirect('contracts', '/packages?tab=contracts'),
+      redirect('plans', '/packages?tab=plans'),
+      page('contracts/:id', 'Package', P.AMC_READ, () =>
+        import('@/features/amc/contract-page').then((m) => m.ContractPage),
+      ),
     ],
   },
-  page('system/jobs', 'Background Jobs', P.SYSTEM_STATUS_READ, () =>
-    import('@/features/system/jobs-page').then((m) => m.JobsPage),
-  ),
-  page('software', 'Software', P.SOFTWARE_READ, () =>
-    import('@/features/software/software-page').then((m) => m.SoftwarePage),
-  ),
-];
-
-const opsRoutes: RouteObject[] = [
-  page('projects', 'Projects', P.PROJECTS_READ, () =>
-    import('@/features/projects/projects-page').then((m) => m.ProjectsPage),
-  ),
-  page('projects/:id', 'Project', P.PROJECTS_READ, () =>
-    import('@/features/projects/project-page').then((m) => m.ProjectPage),
-  ),
   {
     path: 'marketing',
-    handle: crumb('Marketing'),
+    handle: crumb('Digital Marketing'),
     children: [
-      { index: true, element: <Navigate to="contracts" replace /> },
-      page('contracts', 'Contracts', P.MARKETING_READ, () =>
-        import('@/features/marketing/marketing-pages').then((m) => m.MarketingContractsPage),
-      ),
+      {
+        index: true,
+        lazy: async () => {
+          const { MarketingPage } = await import('@/features/marketing/marketing-page');
+          return {
+            Component: () => (
+              <RequirePermission permission={P.MARKETING_READ}>
+                <MarketingPage />
+              </RequirePermission>
+            ),
+          };
+        },
+      },
+      redirect('contracts', '/marketing'),
       page('contracts/:id', 'Contract', P.MARKETING_READ, () =>
         import('@/features/marketing/marketing-pages').then((m) => m.MarketingContractPage),
       ),
@@ -159,72 +159,27 @@ const opsRoutes: RouteObject[] = [
     path: 'training',
     handle: crumb('Training'),
     children: [
-      { index: true, element: <Navigate to="batches" replace /> },
-      page('batches', 'Batches', P.TRAINING_READ, () =>
-        import('@/features/training/training-pages').then((m) => m.BatchesPage),
-      ),
+      {
+        index: true,
+        lazy: async () => {
+          const { TrainingPage } = await import('@/features/training/training-page');
+          return {
+            Component: () => (
+              <RequirePermission permission={P.TRAINING_READ}>
+                <TrainingPage />
+              </RequirePermission>
+            ),
+          };
+        },
+      },
+      redirect('batches', '/training?tab=batches'),
+      redirect('catalog', '/training?tab=catalog'),
       page('batches/:id', 'Batch', P.TRAINING_READ, () =>
         import('@/features/training/training-pages').then((m) => m.BatchPage),
-      ),
-      page('catalog', 'Institutions & Courses', P.TRAINING_READ, () =>
-        import('@/features/training/training-pages').then((m) => m.TrainingCatalogPage),
       ),
     ],
   },
 ];
-
-const amcRoutes: RouteObject[] = [
-  page('contracts', 'Contracts', P.AMC_READ, () =>
-    import('@/features/amc/contracts-page').then((m) => m.ContractsPage),
-  ),
-  page('contracts/:id', 'Contract', P.AMC_READ, () =>
-    import('@/features/amc/contract-page').then((m) => m.ContractPage),
-  ),
-  page('plans', 'Maintenance Plans', P.AMC_READ, () =>
-    import('@/features/amc/plans-page').then((m) => m.PlansPage),
-  ),
-];
-
-const infrastructureRoutes: RouteObject[] = [
-  page('websites', 'Websites', P.INFRA_READ, () =>
-    import('@/features/infrastructure/websites-page').then((m) => m.WebsitesPage),
-  ),
-  page('websites/:id', 'Website', P.INFRA_READ, () =>
-    import('@/features/infrastructure/website-page').then((m) => m.WebsitePage),
-  ),
-  page('renewals', 'Renewals & Expiry', P.INFRA_READ, () =>
-    import('@/features/infrastructure/renewals-page').then((m) => m.RenewalsPage),
-  ),
-  page('maintenance', 'Maintenance Logs', P.INFRA_READ, () =>
-    import('@/features/infrastructure/maintenance-page').then((m) => m.MaintenancePage),
-  ),
-];
-
-const partyRoutes: RouteObject[] = (['clients', 'vendors'] as const).flatMap((kind) => {
-  const isClient = kind === 'clients';
-  const perm = isClient ? P.CLIENTS_READ : P.VENDORS_READ;
-  const cfg = () =>
-    import('@/features/parties/config').then((m) => (isClient ? m.CLIENT_CONFIG : m.VENDOR_CONFIG));
-  return [
-    // The vendor list lives on the Purchases page (tab).
-    isClient
-      ? page(kind, 'Clients', perm, async () => {
-          const [{ PartiesPage }, config] = await Promise.all([
-            import('@/features/parties/parties-page'),
-            cfg(),
-          ]);
-          return () => <PartiesPage config={config} />;
-        })
-      : { path: kind, element: <Navigate to="/purchases?tab=vendors" replace /> },
-    page(`${kind}/:id`, isClient ? 'Client' : 'Vendor', perm, async () => {
-      const [{ PartyDetailPage }, config] = await Promise.all([
-        import('@/features/parties/party-detail-page'),
-        cfg(),
-      ]);
-      return () => <PartyDetailPage config={config} />;
-    }),
-  ];
-});
 
 export const router = createBrowserRouter([
   {
@@ -272,32 +227,7 @@ export const router = createBrowserRouter([
             children: [{ index: true, element: <Navigate to="/" replace /> }, ...financeRoutes],
           },
           ...partyRoutes,
-          page('purchases', 'Purchases', P.PURCHASES_READ, () =>
-            import('@/features/purchases/purchases-page').then((m) => m.PurchasesPage),
-          ),
-          page('websites', 'Websites', P.INFRA_READ, () =>
-            import('@/features/websites/websites-overview-page').then(
-              (m) => m.WebsitesOverviewPage,
-            ),
-          ),
-          {
-            path: 'infrastructure',
-            handle: crumb('Infrastructure'),
-            children: [
-              { index: true, element: <Navigate to="websites" replace /> },
-              ...infrastructureRoutes,
-            ],
-          },
-          ...opsRoutes,
-          ...resourceRoutes,
-          {
-            path: 'amc',
-            handle: crumb('AMC'),
-            children: [{ index: true, element: <Navigate to="contracts" replace /> }, ...amcRoutes],
-          },
-          page('notifications', 'Notifications', P.NOTIFICATIONS_READ, () =>
-            import('@/features/notifications/notifications-page').then((m) => m.NotificationsPage),
-          ),
+          ...sectionRoutes,
           {
             path: 'settings',
             handle: crumb('Settings'),

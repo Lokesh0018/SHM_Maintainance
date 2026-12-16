@@ -40,67 +40,51 @@
 Routes are declared with `defineRoute()` (`apps/api/src/http/route.ts`) with an explicit `access` rule:
 `public` (allow-listed in `src/routes.ts`), `session`, or `permission`. The middleware chain (rate limit → access → CSRF → Zod validation → handler → envelope) is generated from the declaration, and a unit test fails if any non-allow-listed route is public or answers anonymous requests with anything but 401.
 
+> **Removed 2026-12-16 (owner decision):** the sales pipeline (`/crm/*`), employees and payroll (`/hr/*`), software subscriptions (`/software-subscriptions*`), industrial projects (`/project-types*`, `/projects*`), manual journals, periods, account editing, trial balance and general ledger (`/ledger/*` except `GET /ledger/accounts` and `GET /ledger/verticals`), transfers, statement lines, reconciliation and statement import, the profit and loss, cash, balance sheet, cash-flow, renewal-forecast and salary-summary reports, `/system/integrity`, `/system/jobs/status`, `/system/jobs/:name/run` and `/audit-logs`. The background jobs (including the daily integrity check) still run in the worker. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md#modules-removed-2026-12-16).
+
 ## Endpoints (Phase 1)
 
-| Method    | Path                    | Access                             | Purpose                                                                       |
-| --------- | ----------------------- | ---------------------------------- | ----------------------------------------------------------------------------- |
-| GET       | `/health`               | public                             | Liveness                                                                      |
-| GET       | `/ready`                | public                             | Readiness (DB ping, 2 s timeout; 503 if down)                                 |
-| POST      | `/auth/login`           | public, auth rate limit            | Sign in                                                                       |
-| POST      | `/auth/2fa/verify`      | MFA-pending session                | Complete sign-in                                                              |
-| POST      | `/auth/logout`          | session                            | Sign out                                                                      |
-| GET       | `/auth/me`              | session                            | Auth state + CSRF token                                                       |
-| POST      | `/auth/change-password` | session                            | Change password; revokes all sessions, issues a new one                       |
-| POST      | `/auth/2fa/setup`       | session                            | Start TOTP setup (QR code + secret)                                           |
-| POST      | `/auth/2fa/enable`      | session                            | Confirm TOTP; returns 10 one-time recovery codes                              |
-| POST      | `/auth/2fa/disable`     | session                            | Disable TOTP (password + code)                                                |
-| GET       | `/system/status`        | `system:status:read`               | API/DB status, business date, FY                                              |
-| GET / PUT | `/settings/company`     | `settings:read` / `settings:write` | Company profile (audited with before/after)                                   |
-| GET       | `/audit-logs`           | `audit:read`                       | Paginated audit log (`page`, `pageSize ≤ 100`, `action` prefix, `entityType`) |
+| Method    | Path                    | Access                             | Purpose                                                 |
+| --------- | ----------------------- | ---------------------------------- | ------------------------------------------------------- |
+| GET       | `/health`               | public                             | Liveness                                                |
+| GET       | `/ready`                | public                             | Readiness (DB ping, 2 s timeout; 503 if down)           |
+| POST      | `/auth/login`           | public, auth rate limit            | Sign in                                                 |
+| POST      | `/auth/2fa/verify`      | MFA-pending session                | Complete sign-in                                        |
+| POST      | `/auth/logout`          | session                            | Sign out                                                |
+| GET       | `/auth/me`              | session                            | Auth state + CSRF token                                 |
+| POST      | `/auth/change-password` | session                            | Change password; revokes all sessions, issues a new one |
+| POST      | `/auth/2fa/setup`       | session                            | Start TOTP setup (QR code + secret)                     |
+| POST      | `/auth/2fa/enable`      | session                            | Confirm TOTP; returns 10 one-time recovery codes        |
+| POST      | `/auth/2fa/disable`     | session                            | Disable TOTP (password + code)                          |
+| GET       | `/system/status`        | `system:status:read`               | API/DB status, business date, FY                        |
+| GET / PUT | `/settings/company`     | `settings:read` / `settings:write` | Company profile (audited with before/after)             |
 
 ## Endpoints (Phase 2: ledger)
 
-| Method       | Path                                    | Permission                | Purpose                                                           |
-| ------------ | --------------------------------------- | ------------------------- | ----------------------------------------------------------------- |
-| GET          | `/ledger/accounts`                      | `ledger:read`             | Chart of accounts (with roles, `hasPostings`)                     |
-| POST         | `/ledger/accounts`                      | `ledger:accounts:manage`  | Create account                                                    |
-| PUT          | `/ledger/accounts/:id`                  | `ledger:accounts:manage`  | Update (type/group fixed once posted or system)                   |
-| GET          | `/ledger/verticals`                     | `ledger:read`             | Business verticals                                                |
-| GET          | `/ledger/journals`                      | `ledger:read`             | List (`status`, `from`, `to`, `q`, `sourceType`, pagination)      |
-| GET          | `/ledger/journals/:id`                  | `ledger:read`             | Entry with lines and reversal links                               |
-| POST         | `/ledger/journals`                      | `ledger:journals:write`   | Create manual draft (validated for balance)                       |
-| PUT / DELETE | `/ledger/journals/:id`                  | `ledger:journals:write`   | Edit / delete a draft (409 `LEDGER_IMMUTABLE` if posted)          |
-| POST         | `/ledger/journals/:id/post`             | `ledger:journals:post`    | Post a draft                                                      |
-| POST         | `/ledger/journals/:id/reverse`          | `ledger:journals:reverse` | Exact-mirror reversal `{ reversalDate, reason }`                  |
-| GET          | `/ledger/periods`                       | `ledger:read`             | Periods of a financial year (`fiscalYear=2026-27`)                |
-| POST         | `/ledger/periods/:id/close` · `/reopen` | `ledger:periods:manage`   | With `{ reason }`; audited                                        |
-| GET          | `/ledger/trial-balance`                 | `ledger:read`             | `from`, `to`                                                      |
-| GET          | `/ledger/general-ledger`                | `ledger:read`             | `accountId`, `from`, `to` (≤ 2,000 lines; totals always complete) |
+| Method | Path                | Permission    | Purpose                                       |
+| ------ | ------------------- | ------------- | --------------------------------------------- |
+| GET    | `/ledger/accounts`  | `ledger:read` | Chart of accounts (with roles, `hasPostings`) |
+| GET    | `/ledger/verticals` | `ledger:read` | Business verticals                            |
 
 Ledger error codes: `JOURNAL_UNBALANCED` (422, details include `difference`), `PERIOD_CLOSED` (422), `DUPLICATE_POSTING` (409), `LEDGER_IMMUTABLE` (409).
 
 ## Endpoints (Phase 3)
 
-| Method                              | Path                                                     | Permission                         | Purpose                                                                                           |
-| ----------------------------------- | -------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------- |
-| GET/POST                            | `/clients`, `/vendors`                                   | `clients:*` / `vendors:*`          | List (q, status, pagination) / create                                                             |
-| GET/PUT                             | `/clients/:id`, `/vendors/:id`                           | read / write                       | Detail with outstanding and advance / update                                                      |
-| POST                                | `/clients/:id/archive` · `/restore` (and vendors)        | write                              | Archive keeps history                                                                             |
-| GET/POST                            | `/invoices`                                              | `sales:read` / `sales:write`       | List (status, partyId, from, to, open, q) / create draft                                          |
-| GET/PUT/DELETE                      | `/invoices/:id`                                          | read / write                       | Detail / edit draft / delete draft                                                                |
-| POST                                | `/invoices/:id/issue` · `/void`                          | `sales:post`                       | Issue (number + posting) / cancel `{ date, reason }`                                              |
-| (same)                              | `/bills…` with `/post`                                   | `purchases:*`                      | Same lifecycle for vendor bills                                                                   |
-| GET/POST                            | `/payments`                                              | `payments:read` / `payments:write` | List / record `{ direction, partyId, paymentDate, amount, bankAccountId, method, allocations[] }` |
-| POST                                | `/payments/:id/allocations`                              | `payments:write`                   | Apply an advance `{ allocationDate, allocations[] }`                                              |
-| POST                                | `/payments/:id/void`                                     | `payments:write`                   | Void `{ date, reason }`                                                                           |
-| GET/POST/PUT                        | `/bank-accounts`, `/bank-accounts/:id`                   | `banking:*`                        | Accounts with ledger balances; create (opening balance) / update                                  |
-| GET/POST                            | `/transfers`, POST `/transfers/:id/void`                 | `banking:*`                        | Internal transfers                                                                                |
-| GET/POST                            | `/bank-accounts/:id/statement-lines`                     | `banking:*`                        | Statement lines (signed amount)                                                                   |
-| DELETE · POST `/match` · `/unmatch` | `/statement-lines/:id`                                   | `banking:write`                    | Remove / match `{ journalLineId }` / unmatch                                                      |
-| GET                                 | `/bank-accounts/:id/reconciliation?asOf=`                | `banking:read`                     | Ledger balance, statement total, unmatched items                                                  |
-| GET                                 | `/reports/receivables?asOf=` · `/reports/payables?asOf=` | `reports:read`                     | Ageing with ledger reconciliation flag                                                            |
-| GET                                 | `/reports/profit-loss?from&to` · `/reports/cash?from&to` | `reports:read`                     | Accrual P&L · cash receipts and payments                                                          |
-| GET                                 | `/dashboard/overview?from&to`                            | `reports:read`                     | KPIs, monthly series, breakdowns, ageing, recent postings                                         |
+| Method         | Path                                                     | Permission                         | Purpose                                                                                           |
+| -------------- | -------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------- |
+| GET/POST       | `/clients`, `/vendors`                                   | `clients:*` / `vendors:*`          | List (q, status, pagination) / create                                                             |
+| GET/PUT        | `/clients/:id`, `/vendors/:id`                           | read / write                       | Detail with outstanding and advance / update                                                      |
+| POST           | `/clients/:id/archive` · `/restore` (and vendors)        | write                              | Archive keeps history                                                                             |
+| GET/POST       | `/invoices`                                              | `sales:read` / `sales:write`       | List (status, partyId, from, to, open, q) / create draft                                          |
+| GET/PUT/DELETE | `/invoices/:id`                                          | read / write                       | Detail / edit draft / delete draft                                                                |
+| POST           | `/invoices/:id/issue` · `/void`                          | `sales:post`                       | Issue (number + posting) / cancel `{ date, reason }`                                              |
+| (same)         | `/bills…` with `/post`                                   | `purchases:*`                      | Same lifecycle for vendor bills                                                                   |
+| GET/POST       | `/payments`                                              | `payments:read` / `payments:write` | List / record `{ direction, partyId, paymentDate, amount, bankAccountId, method, allocations[] }` |
+| POST           | `/payments/:id/allocations`                              | `payments:write`                   | Apply an advance `{ allocationDate, allocations[] }`                                              |
+| POST           | `/payments/:id/void`                                     | `payments:write`                   | Void `{ date, reason }`                                                                           |
+| GET/POST/PUT   | `/bank-accounts`, `/bank-accounts/:id`                   | `banking:*`                        | Accounts with ledger balances; create (opening balance) / update                                  |
+| GET            | `/reports/receivables?asOf=` · `/reports/payables?asOf=` | `reports:read`                     | Ageing with ledger reconciliation flag                                                            |
+| GET            | `/dashboard/overview?from&to`                            | `reports:read`                     | KPIs, monthly series, breakdowns, ageing, recent postings                                         |
 
 ## Endpoints (Phase 4)
 
@@ -147,67 +131,34 @@ Ledger error codes: `JOURNAL_UNBALANCED` (422, details include `difference`), `P
 
 ## Endpoints (Phase 6)
 
-| Method                       | Path                                                               | Permission                                   | Purpose                                        |
-| ---------------------------- | ------------------------------------------------------------------ | -------------------------------------------- | ---------------------------------------------- |
-| GET/POST · DELETE `:id`      | `/cost-allocations`                                                | module read / write (by target)              | Costs per project, batch or marketing contract |
-| GET                          | `/bills/:id/allocatable-lines`                                     | `purchases:read`                             | Posted bill lines with free amount             |
-| GET/POST · PUT `:id`         | `/project-types`                                                   | `projects:read` / `projects:write`           | Project types                                  |
-| GET/POST · GET/PUT `:id`     | `/projects`                                                        | `projects:read` / `projects:write`           | Projects with figures                          |
-| POST · PUT/DELETE `:childId` | `/projects/:id/milestones`                                         | `projects:write`                             | Milestones                                     |
-| POST                         | `/projects/:id/milestones/:childId/complete` · `/invoice`          | `projects:write` (+ `sales:post` to invoice) | Complete / invoice a milestone                 |
-| POST · DELETE `:childId`     | `/projects/:id/team`                                               | `projects:write`                             | Team                                           |
-| POST                         | `/projects/:id/revenue-adjustments`                                | `projects:write` + `ledger:journals:post`    | DEFER / RELEASE                                |
-| GET/POST · GET/PUT `:id`     | `/marketing/contracts`                                             | `marketing:read` / `marketing:write`         | Marketing contracts                            |
-| POST · PUT `:childId`        | `/marketing/contracts/:id/campaigns`                               | `marketing:write`                            | Campaigns                                      |
-| POST                         | `/marketing/contracts/:id/fee-invoices`                            | `marketing:write` + `sales:post`             | Service-fee invoice                            |
-| POST                         | `/marketing/contracts/:id/client-funds`                            | `marketing:write` + `payments:write`         | Client money received / spent / refunded       |
-| POST                         | `/marketing/client-funds/:id/void`                                 | `marketing:write` + `payments:write`         | Exact reversal                                 |
-| GET                          | `/marketing/client-funds/reconciliation`                           | `marketing:read`                             | Ledger vs contract balances                    |
-| GET/POST · PUT `:id`         | `/training/institutions`, `/training/courses`, `/training/batches` | `training:read` / `training:write`           | Catalogue and batches                          |
-| GET                          | `/training/batches/:id` · `/training/students?q`                   | `training:read`                              | Batch detail; student search                   |
-| POST                         | `/training/batches/:id/enrollments`                                | `training:write`                             | Enrol (new or existing student)                |
-| PUT                          | `/training/enrollments/:id/installments`                           | `training:write`                             | Reschedule uninvoiced installments             |
-| POST                         | `/training/enrollments/:id/status`                                 | `training:write`                             | Active / completed / dropped                   |
-| POST                         | `/training/installments/:id/invoice`                               | `training:write` + `sales:post`              | Invoice an installment                         |
+| Method                   | Path                                                               | Permission                           | Purpose                                        |
+| ------------------------ | ------------------------------------------------------------------ | ------------------------------------ | ---------------------------------------------- |
+| GET/POST · DELETE `:id`  | `/cost-allocations`                                                | module read / write (by target)      | Costs per project, batch or marketing contract |
+| GET                      | `/bills/:id/allocatable-lines`                                     | `purchases:read`                     | Posted bill lines with free amount             |
+| GET/POST · GET/PUT `:id` | `/marketing/contracts`                                             | `marketing:read` / `marketing:write` | Marketing contracts                            |
+| POST · PUT `:childId`    | `/marketing/contracts/:id/campaigns`                               | `marketing:write`                    | Campaigns                                      |
+| POST                     | `/marketing/contracts/:id/fee-invoices`                            | `marketing:write` + `sales:post`     | Service-fee invoice                            |
+| POST                     | `/marketing/contracts/:id/client-funds`                            | `marketing:write` + `payments:write` | Client money received / spent / refunded       |
+| POST                     | `/marketing/client-funds/:id/void`                                 | `marketing:write` + `payments:write` | Exact reversal                                 |
+| GET                      | `/marketing/client-funds/reconciliation`                           | `marketing:read`                     | Ledger vs contract balances                    |
+| GET/POST · PUT `:id`     | `/training/institutions`, `/training/courses`, `/training/batches` | `training:read` / `training:write`   | Catalogue and batches                          |
+| GET                      | `/training/batches/:id` · `/training/students?q`                   | `training:read`                      | Batch detail; student search                   |
+| POST                     | `/training/batches/:id/enrollments`                                | `training:write`                     | Enrol (new or existing student)                |
+| PUT                      | `/training/enrollments/:id/installments`                           | `training:write`                     | Reschedule uninvoiced installments             |
+| POST                     | `/training/enrollments/:id/status`                                 | `training:write`                     | Active / completed / dropped                   |
+| POST                     | `/training/installments/:id/invoice`                               | `training:write` + `sales:post`      | Invoice an installment                         |
 
 ## Endpoints (Phase 7)
 
-| Method                   | Path                                                      | Permission                                        | Purpose                                   |
-| ------------------------ | --------------------------------------------------------- | ------------------------------------------------- | ----------------------------------------- |
-| GET                      | `/crm/pipeline`                                           | `crm:read`                                        | Forecast by stage (never revenue)         |
-| GET/POST · GET/PUT `:id` | `/crm/leads`                                              | `crm:read` / `crm:write`                          | Leads (`due=true` for follow-ups due)     |
-| POST                     | `/crm/leads/:id/activities` · `/convert`                  | `crm:write` (+ `clients:write` to convert)        | Follow-up; create client                  |
-| GET/POST · GET/PUT `:id` | `/crm/quotations`                                         | `crm:read` / `crm:write`                          | Quotations; PUT revises                   |
-| POST                     | `/crm/quotations/:id/send` · `/decision` · `/sales-order` | `crm:write`                                       | Send; accept/reject; create order         |
-| GET/POST · GET `:id`     | `/crm/sales-orders`                                       | `crm:read` / `crm:write`                          | Sales orders                              |
-| POST                     | `/crm/sales-orders/:id/invoice` · `/status`               | `crm:write` (+ `sales:write` to invoice)          | Draft invoice; close/cancel               |
-| GET/POST · GET/PUT `:id` | `/purchase-orders`                                        | `purchases:read` / `purchases:write`              | Purchase orders                           |
-| POST                     | `/purchase-orders/:id/status` · `/bill`                   | `purchases:write`                                 | Issue/close/cancel; draft bill from order |
-| GET/POST · GET/PUT `:id` | `/hr/employees`                                           | `hr:read` / `hr:write`                            | Employees                                 |
-| POST                     | `/hr/employees/:id/structures`                            | `hr:write`                                        | Salary change                             |
-| POST                     | `/hr/employees/:id/advances` · `/hr/advances/:id/void`    | `hr:payroll:post`                                 | Advances                                  |
-| GET                      | `/hr/payroll?month` · `/hr/payroll/reconciliation`        | `hr:read`                                         | Month view; ledger vs records             |
-| POST                     | `/hr/payroll/prepare`                                     | `hr:write`                                        | Draft salary records                      |
-| PUT/DELETE               | `/hr/salaries/:id`                                        | `hr:write`                                        | Edit/delete a draft                       |
-| POST                     | `/hr/salaries/:id/accrue` · `/void` · `/payments`         | `hr:payroll:post`                                 | Accrue; void; pay                         |
-| POST                     | `/hr/salary-payments/:id/void`                            | `hr:payroll:post`                                 | Void a payment                            |
-| GET/POST · PUT `:id`     | `/software-subscriptions`                                 | `software:read` / `software:write`                | Register with normalised costs            |
-| POST                     | `/software-subscriptions/:id/renew`                       | `software:write` (+ `purchases:write` for a bill) | Renewal and optional draft bill           |
+| Method                   | Path                                    | Permission                           | Purpose                                   |
+| ------------------------ | --------------------------------------- | ------------------------------------ | ----------------------------------------- |
+| GET/POST · GET/PUT `:id` | `/purchase-orders`                      | `purchases:read` / `purchases:write` | Purchase orders                           |
+| POST                     | `/purchase-orders/:id/status` · `/bill` | `purchases:write`                    | Issue/close/cancel; draft bill from order |
 
 ## Endpoints (Phase 8)
 
 | Method  | Path                                                    | Permission                         | Purpose                                                  |
 | ------- | ------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------- |
-| GET     | `/reports/balance-sheet?asOf`                           | `reports:read`                     | Balance sheet (balanced flag)                            |
-| GET     | `/reports/cash-flow?from&to`                            | `reports:read`                     | Direct-method cash flow (reconciled flag)                |
 | GET     | `/reports/recurring-revenue?from&to`                    | `reports:read`                     | Contracted MRR vs invoiced vs collected; autopay results |
-| GET     | `/reports/renewal-forecast?months`                      | `reports:read`                     | Upcoming renewals and contract ends                      |
-| GET     | `/reports/salary-summary?from&to` (YYYY-MM)             | `reports:read` + `hr:read`         | Monthly salary totals reconciled to postings             |
-| GET     | `/system/integrity`                                     | `system:status:read`               | Financial invariants (read-only)                         |
-| GET     | `/system/jobs/status`                                   | `system:status:read`               | Jobs with last run and failures                          |
-| POST    | `/system/jobs/:name/run`                                | `settings:write`                   | Run a job now (idempotent)                               |
 | GET/PUT | `/settings/email`                                       | `settings:read` / `settings:write` | Email notification settings and counts                   |
 | POST    | `/settings/email/test` · `/settings/email/retry-failed` | `settings:write`                   | Test email; queue failed emails again                    |
-| POST    | `/bank-accounts/:id/statement/import`                   | `banking:write`                    | Import parsed statement rows (deduplicated)              |
-| GET     | `/bank-accounts/:id/match-suggestions`                  | `banking:read`                     | Candidate ledger lines per statement line                |
-| POST    | `/bank-accounts/:id/auto-match`                         | `banking:write`                    | Match one-to-one pairs only                              |

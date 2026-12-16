@@ -63,7 +63,7 @@ import { applyServerErrors } from '@/lib/forms';
 import { formatDate } from '@/lib/format';
 import { TAX_OPTIONS } from '@/features/amc/common';
 import { CostPanel } from '@/features/costs/cost-panel';
-import { SimpleDialog, selectClass, textareaClass } from '@/features/projects/forms';
+import { SimpleDialog, selectClass, textareaClass } from '@/components/simple-dialog';
 
 const INTERVAL_LABEL: Record<(typeof FEE_INTERVALS)[number], string> = {
   ONE_TIME: 'One-time',

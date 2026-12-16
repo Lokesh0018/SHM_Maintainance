@@ -1,11 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-/** Captures key screens for design review (saved under test-results/screens). */
+/** Captures every screen in the application for design review (saved under test-results/screens). */
 const email = process.env.E2E_ADMIN_EMAIL ?? '';
 const password = process.env.E2E_ADMIN_PASSWORD ?? '';
 
 test('capture key screens', async ({ page }, info) => {
-  // Many full-page screenshots: allow more than the default per-test timeout.
   test.setTimeout(300_000);
   const shot = (name: string) =>
     page.screenshot({
@@ -21,108 +20,43 @@ test('capture key screens', async ({ page }, info) => {
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByText('Operational')).toBeVisible();
-  await shot('overview');
-
-  await page.goto('/settings/company');
-  await expect(page.getByLabel(/Legal name/)).toBeVisible();
-  await shot('company-settings');
-
-  await page.goto('/purchases');
-  await expect(page.getByRole('tab', { name: 'Bills' })).toBeVisible();
   await page.waitForLoadState('networkidle');
-  await shot('purchases');
-
-  await page.goto('/finance/receivables');
-  await expect(page.getByRole('heading', { name: 'Receivables' })).toBeVisible();
-  await shot('receivables');
-
-  await page.goto('/?period=fy');
-  await expect(page.getByText('Revenue vs expenses')).toBeVisible();
-  await page.waitForTimeout(800);
   await shot('dashboard');
 
-  await page.goto('/finance/trial-balance');
-  await expect(page.getByRole('heading', { name: 'Trial Balance' })).toBeVisible();
-  await expect(page.getByText('Total', { exact: true })).toBeVisible();
-  await shot('trial-balance');
-
-  await page.goto('/websites');
-  await expect(page.getByRole('heading', { name: 'Renewal schedule' })).toBeVisible();
-  await page.waitForTimeout(500);
-  await shot('websites-overview');
-
-  await page.goto('/infrastructure/websites');
-  await expect(page.getByRole('heading', { name: 'Websites' })).toBeVisible();
-  await shot('websites');
-
-  await page.goto('/infrastructure/renewals?days=365');
-  await expect(page.getByRole('heading', { name: 'Renewals & Expiry' })).toBeVisible();
-  await shot('renewals');
-
-  await page.goto('/notifications');
-  await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
-  await shot('notifications');
-
-  await page.goto('/amc/plans');
-  await expect(page.getByRole('heading', { name: 'Maintenance Plans' })).toBeVisible();
-  await shot('amc-plans');
-
-  await page.goto('/amc/contracts?status=');
-  await expect(page.getByRole('heading', { name: 'AMC Contracts' })).toBeVisible();
-  await shot('amc-contracts');
-  const first = page.getByRole('link', { name: /^AMC\// }).first();
-  if (await first.isVisible()) {
-    await first.click();
-    await expect(page.getByText('Billing cycles')).toBeVisible();
-    await shot('amc-contract');
-  }
-
-  await page.goto('/finance/razorpay');
-  await expect(page.getByRole('heading', { name: 'Razorpay', exact: true })).toBeVisible();
-  await shot('razorpay');
-
-  for (const [path, name, heading] of [
-    ['/projects', 'projects', 'Projects'],
-    ['/marketing/contracts', 'marketing', 'Digital Marketing'],
-    ['/training/batches', 'training-batches', 'Training Batches'],
-  ] as const) {
+  const sections: [string, string, string][] = [
+    ['/websites', 'websites', 'Websites'],
+    ['/infrastructure/websites', 'manage-websites', 'Websites'],
+    ['/clients', 'clients', 'Clients'],
+    ['/sales', 'sales', 'Sales'],
+    ['/sales?tab=receivables', 'sales-receivables', 'Sales'],
+    ['/packages', 'packages', 'Packages'],
+    ['/packages?tab=plans', 'packages-plans', 'Packages'],
+    ['/marketing', 'marketing', 'Digital Marketing'],
+    ['/training', 'training', 'Training'],
+    ['/training?tab=catalog', 'training-catalog', 'Training'],
+    ['/purchases', 'purchases', 'Expenses & Purchases'],
+    ['/settings/company', 'settings', 'Settings'],
+  ];
+  for (const [path, name, heading] of sections) {
     await page.goto(path);
-    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: heading, exact: true }).first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
     await shot(name);
   }
+
+  // A record page from each list.
   for (const [path, name] of [
-    ['/projects', 'project'],
-    ['/marketing/contracts', 'marketing-contract'],
-    ['/training/batches', 'training-batch'],
+    ['/marketing', 'marketing-contract'],
+    ['/training?tab=batches', 'training-batch'],
+    ['/packages', 'package-contract'],
+    ['/infrastructure/websites', 'website'],
   ] as const) {
     await page.goto(path);
     const link = page.locator('tbody a').first();
-    await expect(link).toBeVisible();
-    await link.click();
-    await page.waitForLoadState('networkidle');
-    await shot(name);
-  }
-
-  for (const [path, name, heading] of [
-    ['/sales/pipeline', 'pipeline', 'Sales Pipeline'],
-    ['/people/payroll', 'payroll', 'Monthly Payroll'],
-    ['/software', 'software', 'Software Subscriptions'],
-  ] as const) {
-    await page.goto(path);
-    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
-    await page.waitForLoadState('networkidle');
-    await shot(name);
-  }
-
-  for (const [path, name, heading] of [
-    ['/finance/balance-sheet', 'balance-sheet', 'Balance Sheet'],
-    ['/finance/cash-flow', 'cash-flow', 'Cash Flow Statement'],
-    ['/finance/recurring-revenue', 'recurring-revenue', 'Recurring Revenue'],
-    ['/system/jobs', 'jobs', 'Background Jobs'],
-  ] as const) {
-    await page.goto(path);
-    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
-    await page.waitForLoadState('networkidle');
-    await shot(name);
+    if (await link.isVisible()) {
+      await link.click();
+      await page.waitForLoadState('networkidle');
+      await shot(name);
+    }
   }
 });

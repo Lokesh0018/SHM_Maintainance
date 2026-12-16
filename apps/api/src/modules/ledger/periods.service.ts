@@ -1,7 +1,6 @@
-import { financialYearOf, type AccountingPeriodDto } from '@businessos/shared';
-import type { AccountingPeriod } from '../../generated/prisma/client.js';
+import { financialYearOf } from '@businessos/shared';
 import type { Tx } from '../../lib/db.js';
-import { dateFromIso, isoFromDate } from '../../lib/dates.js';
+import { dateFromIso } from '../../lib/dates.js';
 import { AppError, Errors } from '../../lib/errors.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -49,18 +48,6 @@ export async function lockOpenPeriodFor(tx: Tx, isoDate: string): Promise<string
     );
   }
   return period.id;
-}
-
-export function periodToDto(p: AccountingPeriod): AccountingPeriodDto {
-  return {
-    id: p.id,
-    fiscalYear: p.fiscalYear,
-    name: p.name,
-    startDate: isoFromDate(p.startDate),
-    endDate: isoFromDate(p.endDate),
-    status: p.status,
-    closedAt: p.closedAt?.toISOString() ?? null,
-  };
 }
 
 export { dateFromIso };

@@ -9,7 +9,6 @@ export const USER_HAS_NO_HISTORY = {
   journalsCreated: { none: {} },
   journalsPosted: { none: {} },
   periodsClosed: { none: {} },
-  fundTransfers: { none: {} },
   invoices: { none: {} },
   vendorBills: { none: {} },
   payments: { none: {} },
@@ -20,7 +19,5 @@ export const USER_HAS_NO_HISTORY = {
   contracts: { none: {} },
   contractEvents: { none: {} },
   subscriptions: { none: {} },
-  revenueAdjustments: { none: {} },
   clientFundTxns: { none: {} },
-  leadActivities: { none: {} },
 } satisfies Prisma.UserWhereInput;

@@ -23,7 +23,6 @@ import { m } from '../documents/document-lines.js';
 const POSTED_BILL = ['OPEN', 'PARTIALLY_PAID', 'PAID'] as const;
 
 export const COST_PERMISSIONS: Record<CostTarget, { read: Permission; write: Permission }> = {
-  PROJECT: { read: PERMISSIONS.PROJECTS_READ, write: PERMISSIONS.PROJECTS_WRITE },
   BATCH: { read: PERMISSIONS.TRAINING_READ, write: PERMISSIONS.TRAINING_WRITE },
   MARKETING_CONTRACT: { read: PERMISSIONS.MARKETING_READ, write: PERMISSIONS.MARKETING_WRITE },
 };
@@ -34,7 +33,6 @@ export function assertCostAccess(auth: AuthContext, target: CostTarget, mode: 'r
 
 async function targetExists(db: Db | Tx, type: CostTarget, id: string): Promise<boolean> {
   const q = { where: { id }, select: { id: true } } as const;
-  if (type === 'PROJECT') return (await db.project.findUnique(q)) !== null;
   if (type === 'BATCH') return (await db.trainingBatch.findUnique(q)) !== null;
   return (await db.marketingContract.findUnique(q)) !== null;
 }
@@ -71,7 +69,7 @@ export async function allocatableLines(db: Db, billId: string): Promise<Allocata
 }
 
 /**
- * Allocates part of a posted bill line to a project, batch or marketing contract. Nothing is posted:
+ * Allocates part of a posted bill line to a training batch or marketing contract. Nothing is posted:
  * the bill already recorded the expense. The bill line is locked so concurrent allocations can never
  * exceed its amount before GST.
  */

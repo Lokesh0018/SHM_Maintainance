@@ -29,36 +29,6 @@ async function pickClient(page: Page, name: string) {
 test.describe('projects, marketing and training', () => {
   test.skip(({ isMobile }) => isMobile, 'Record editing is a desktop workflow.');
 
-  test('project milestone invoice keeps contract and revenue apart', async ({ page }) => {
-    const stamp = Date.now();
-    const client = `E2E Plant ${stamp}`;
-    await signIn(page);
-    await newClient(page, client);
-
-    await page.goto('/projects');
-    await page.getByRole('button', { name: 'New project' }).click();
-    await pickClient(page, client);
-    await page.getByLabel(/^Project type/).selectOption({ index: 1 });
-    await page.getByLabel(/^Project name/).fill(`CCTV upgrade ${stamp}`);
-    await page.getByLabel(/^Contract value/).fill('500000');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByRole('heading', { name: `CCTV upgrade ${stamp}` })).toBeVisible();
-
-    await page.getByRole('button', { name: 'Add milestone' }).click();
-    await page.getByLabel(/^Milestone/).fill('Site survey');
-    await page.getByLabel(/^Amount/).fill('100000');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByText('1. Site survey')).toBeVisible();
-
-    await page.getByRole('button', { name: 'Invoice', exact: true }).click();
-    await page.getByRole('button', { name: 'Issue invoice' }).click();
-    // Invoice numbers show as text: invoice pages were removed (2026-12-15).
-    await expect(page.getByText(/^INV\//).first()).toBeVisible();
-    // Contract value stays 5,00,000; recognised revenue is only the invoiced milestone.
-    await expect(page.getByText('₹5,00,000.00')).toBeVisible();
-    await expect(page.getByText('₹1,00,000.00').first()).toBeVisible();
-  });
-
   test('marketing: fee is invoiced, ad money is held for the client', async ({ page }) => {
     const stamp = Date.now();
     const client = `E2E Brand ${stamp}`;

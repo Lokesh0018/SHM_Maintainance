@@ -65,8 +65,7 @@ export const JOB_DEFS: JobDef[] = [
   {
     name: OPERATIONS_DUE_JOB,
     label: 'Operations reminders',
-    description:
-      'Marketing renewals, due milestones and installments, software renewals, lead follow-ups.',
+    description: 'Marketing renewals and training installments due.',
     scheduled: true,
     run: ({ db }) => runOperationsDueJob(db),
   },
@@ -96,7 +95,7 @@ export const JOB_DEFS: JobDef[] = [
     name: 'system.integrity',
     label: 'Financial integrity checks',
     description:
-      'Balanced entries, sub-ledgers vs control accounts, clearing and payroll balances, gap-free numbers.',
+      'Balanced entries, sub-ledgers vs control accounts, clearing and client-fund balances, gap-free numbers.',
     scheduled: true,
     run: ({ db }) => runIntegrityJob(db),
   },

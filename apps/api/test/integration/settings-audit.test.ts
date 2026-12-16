@@ -61,18 +61,6 @@ describe('company settings', () => {
   });
 });
 
-describe('audit log', () => {
-  it('lists entries newest first with pagination', async () => {
-    const { agent } = await signIn(app);
-    await signIn(app);
-    const res = await agent.get('/api/v1/audit-logs?pageSize=1');
-    expect(res.status).toBe(200);
-    expect(res.body.data).toHaveLength(1);
-    expect(res.body.meta.total).toBeGreaterThanOrEqual(2);
-    expect(res.body.data[0].actor.email).toBe('admin@example.com');
-  });
-});
-
 describe('health', () => {
   it('reports ready when the database is reachable', async () => {
     const res = await request(app).get('/api/v1/ready');
