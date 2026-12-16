@@ -12,6 +12,7 @@ import {
 } from '@businessos/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
+  ArrowDownLeft,
   ArrowUpRight,
   BarChart3,
   CalendarClock,
@@ -20,11 +21,14 @@ import {
   CircleAlert,
   Globe,
   HardDrive,
+  Landmark,
   Lock,
   ReceiptText,
   Server,
   ShieldCheck,
   Table2,
+  TrendingDown,
+  TrendingUp,
   TriangleAlert,
   Users,
   Wallet,
@@ -386,27 +390,144 @@ function Counters({ showRenewals }: { showRenewals: boolean }) {
 
 // ── Row 1 cards ─────────────────────────────────────────────────────────────
 
-/** Cash balance hero (the reference's photo card). */
+/** Cash & bank balance hero: balance, the period's cash trend, money in and out. */
 function CashHero({ d }: { d: DashboardDto }) {
-  const net = Number(d.kpis.netCashMovement);
+  const k = d.kpis;
+  const net = Number(k.netCashMovement);
+  const balance = formatINR(k.cashBalance);
+  const dot = balance.lastIndexOf('.');
+  const whole = dot > 0 ? balance.slice(0, dot) : balance;
+  const fraction = dot > 0 ? balance.slice(dot) : '';
+
+  // Running net cash movement through the period (cash in − cash out, month by month).
+  const points = d.monthly.reduce<number[]>(
+    (acc, m) => [...acc, (acc.at(-1) ?? 0) + Number(m.cashIn) - Number(m.cashOut)],
+    [],
+  );
+  const min = Math.min(0, ...points);
+  const max = Math.max(0, ...points);
+  const span = max - min || 1;
+  const W = 240;
+  const H = 56;
+  const xy = points.map((v, i) => [
+    points.length > 1 ? (i / (points.length - 1)) * W : W / 2,
+    H - 4 - ((v - min) / span) * (H - 8),
+  ]);
+  const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x?.toFixed(1)},${y?.toFixed(1)}`).join(' ');
+  const last = xy.at(-1);
+
   return (
-    <section className="relative flex min-h-[260px] flex-col justify-end overflow-hidden rounded-[1.75rem] bg-[radial-gradient(120%_90%_at_25%_0%,#a8c9f3_0%,#5f97df_42%,#1d4f91_100%)] p-5 text-white shadow-[0_18px_40px_-18px_rgb(29_79_145/0.65)]">
-      <img
-        src="/brand/shm-mark.webp"
-        alt=""
+    <section className="relative flex min-h-[260px] flex-col overflow-hidden rounded-[1.75rem] bg-[radial-gradient(130%_100%_at_20%_0%,#9fc3f3_0%,#4f8bd8_45%,#1d4f91_100%)] p-5 text-white shadow-[0_18px_40px_-18px_rgb(29_79_145/0.65)]">
+      {/* Decorative rings */}
+      <span
+        className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full border-[28px] border-white/10"
         aria-hidden
-        className="pointer-events-none absolute -right-6 -top-4 size-48 opacity-20 mix-blend-luminosity"
       />
-      <h2 className="text-lg font-normal">Cash &amp; bank balance</h2>
-      <p className="num mt-1 text-3xl font-light tracking-tight">{formatINR(d.kpis.cashBalance)}</p>
-      <div className="mt-4 flex items-center justify-between gap-3">
-        <p className="text-xs text-white/80">As of {formatDate(d.to)}</p>
-        <span className="num rounded-full bg-white/20 px-3.5 py-1.5 text-xs font-medium ring-1 ring-white/50 backdrop-blur">
-          {net >= 0 ? '+' : '−'}
-          {rupeesCompact(Math.abs(net)).replace('−', '')} net
-          <span className="sr-only"> cash movement in the period</span>
-        </span>
+      <span
+        className="pointer-events-none absolute -right-4 -top-4 size-24 rounded-full border border-white/20"
+        aria-hidden
+      />
+
+      <header className="relative flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            className="grid size-8 shrink-0 place-items-center rounded-full bg-white/20 ring-1 ring-white/40 backdrop-blur"
+            aria-hidden
+          >
+            <Landmark className="size-4" />
+          </span>
+          <h2 className="truncate whitespace-nowrap text-[15px] font-normal">
+            Cash &amp; bank<span className="sr-only"> balance</span>
+          </h2>
+        </div>
+        <Link
+          to="/sales"
+          aria-label="Open sales"
+          className="grid size-9 cursor-pointer place-items-center rounded-full bg-white/15 ring-1 ring-white/40 transition-colors duration-200 hover:bg-white hover:text-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          <ArrowUpRight className="size-4" aria-hidden />
+        </Link>
+      </header>
+
+      <div className="relative mt-4">
+        <p className="num flex items-baseline font-light tracking-tight">
+          <span className="text-[2.1rem] leading-none">{whole}</span>
+          <span className="text-lg text-white/70">{fraction}</span>
+        </p>
+        <p className="mt-2 flex items-center gap-2 text-xs text-white/85">
+          <span
+            className={cn(
+              'num inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium',
+              net < 0 ? 'bg-red-500/80 text-white' : 'bg-white text-deep',
+            )}
+          >
+            {net < 0 ? (
+              <TrendingDown className="size-3" aria-hidden />
+            ) : (
+              <TrendingUp className="size-3" aria-hidden />
+            )}
+            {net < 0 ? '−' : '+'}
+            {rupeesCompact(Math.abs(net))}
+          </span>
+          net this period
+        </p>
+        <p className="mt-1 text-[11px] text-white/70">As of {formatDate(d.to)}</p>
       </div>
+
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        preserveAspectRatio="none"
+        className="relative mt-3 h-14 w-full"
+        role="img"
+        aria-label="Running net cash movement through the period"
+      >
+        <defs>
+          <linearGradient id="cash-hero-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="white" stopOpacity={0.35} />
+            <stop offset="100%" stopColor="white" stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        {xy.length > 1 && (
+          <>
+            <path d={`${line} L${W},${H} L0,${H} Z`} fill="url(#cash-hero-fill)" />
+            <path
+              d={line}
+              fill="none"
+              stroke="white"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </>
+        )}
+        {last && (
+          <circle
+            cx={last[0]}
+            cy={last[1]}
+            r={3.5}
+            fill="white"
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
+      </svg>
+
+      <dl className="relative mt-auto grid grid-cols-2 gap-2 pt-3">
+        <div className="rounded-2xl bg-white/15 px-3 py-2 ring-1 ring-white/25 backdrop-blur">
+          <dt className="flex items-center gap-1 text-[11px] text-white/80">
+            <ArrowDownLeft className="size-3" aria-hidden /> Money in
+          </dt>
+          <dd className="num truncate text-sm font-medium">
+            {rupeesCompact(Number(k.cashReceived))}
+          </dd>
+        </div>
+        <div className="rounded-2xl bg-white/15 px-3 py-2 ring-1 ring-white/25 backdrop-blur">
+          <dt className="flex items-center gap-1 text-[11px] text-white/80">
+            <ArrowUpRight className="size-3" aria-hidden /> Money out
+          </dt>
+          <dd className="num truncate text-sm font-medium">{rupeesCompact(Number(k.cashPaid))}</dd>
+        </div>
+      </dl>
     </section>
   );
 }
