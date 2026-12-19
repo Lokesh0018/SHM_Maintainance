@@ -114,6 +114,34 @@ const sectionRoutes: RouteObject[] = [
   page('sales', 'Sales', P.PAYMENTS_READ, () =>
     import('@/features/sales/sales-page').then((m) => m.SalesPage),
   ),
+  {
+    path: 'vouchers',
+    handle: crumb('Vouchers'),
+    children: [
+      {
+        index: true,
+        lazy: async () => {
+          const { VouchersPage } = await import('@/features/vouchers/vouchers-page');
+          return {
+            Component: () => (
+              <RequirePermission permission={P.PAYMENTS_READ}>
+                <VouchersPage />
+              </RequirePermission>
+            ),
+          };
+        },
+      },
+      page('new', 'New voucher', P.PAYMENTS_WRITE, () =>
+        import('@/features/vouchers/voucher-form-page').then((m) => m.VoucherFormPage),
+      ),
+      page(':id', 'Voucher', P.PAYMENTS_READ, () =>
+        import('@/features/vouchers/voucher-page').then((m) => m.VoucherPage),
+      ),
+      page(':id/edit', 'Edit voucher', P.PAYMENTS_WRITE, () =>
+        import('@/features/vouchers/voucher-form-page').then((m) => m.VoucherFormPage),
+      ),
+    ],
+  },
   page('purchases', 'Expenses & Purchases', P.PURCHASES_READ, () =>
     import('@/features/purchases/purchases-page').then((m) => m.PurchasesPage),
   ),

@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Megaphone,
   Package,
+  ReceiptText,
   Server,
   ShoppingBag,
   Globe,
@@ -54,6 +55,12 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: 'Clients', to: '/clients', icon: Users, permission: PERMISSIONS.CLIENTS_READ },
       { label: 'Sales', to: '/sales', icon: HandCoins, permission: PERMISSIONS.PAYMENTS_READ },
+      {
+        label: 'Vouchers',
+        to: '/vouchers',
+        icon: ReceiptText,
+        permission: PERMISSIONS.PAYMENTS_READ,
+      },
       { label: 'Packages', to: '/packages', icon: Package, permission: PERMISSIONS.AMC_READ },
       {
         label: 'Digital Marketing',

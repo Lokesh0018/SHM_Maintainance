@@ -20,4 +20,5 @@ export const USER_HAS_NO_HISTORY = {
   contractEvents: { none: {} },
   subscriptions: { none: {} },
   clientFundTxns: { none: {} },
+  paymentVouchers: { none: {} },
 } satisfies Prisma.UserWhereInput;

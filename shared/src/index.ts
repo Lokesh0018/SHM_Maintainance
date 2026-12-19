@@ -17,3 +17,4 @@ export * from './resources.js';
 export * from './settings.js';
 export * from './statements.js';
 export * from './system.js';
+export * from './vouchers.js';

@@ -4,6 +4,12 @@ All notable changes to BusinessOS are recorded here. Format based on [Keep a Cha
 
 ## [Unreleased]
 
+### Added (2026-12-19)
+
+- **Vouchers** section (Business → Vouchers): payment vouchers with the fields of the paper voucher (PV No., Dated, Sum of Rupees, In Words, Paid To, On Account of, Prepared By, Received By). The PV number (PV/26-27/00001) is given on saving; the amount in words is written automatically (Indian system). Vouchers post nothing to the ledger.
+- Voucher PDF (A5 landscape) with the SHM logo header. Send it to the payee on WhatsApp: the chat opens with a message and a link to the PDF (`/api/v1/public/vouchers/:token/pdf`, a 192-bit random token, no sign-in), or the PDF file itself is shared on phones.
+- SHM logo as WebP (`client/public/brand/shm.webp`); the PDF uses `server/assets/shm-logo.jpg` (PDF fonts and images cannot use WebP).
+
 ### Added (Phase 9, 2026-12-13)
 
 - Financial integrity checks (13 invariants) as a daily job, an API endpoint, a card on the Background jobs page and a server command.

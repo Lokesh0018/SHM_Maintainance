@@ -49,6 +49,7 @@ model User {
   contractEvents  ContractEvent[]
   subscriptions   Subscription[]
   clientFundTxns  ClientFundTransaction[]
+  paymentVouchers PaymentVoucher[]
 
   @@map("users")
 }
@@ -438,6 +439,7 @@ model Client {
   contracts          MaintenanceContract[]
   marketingContracts MarketingContract[]
   student            Student?
+  paymentVouchers    PaymentVoucher[]
 
   @@index([name])
   @@index([status, name])
@@ -1629,4 +1631,36 @@ model PurchaseOrderLine {
 
   @@unique([orderId, lineNo])
   @@map("purchase_order_lines")
+}
+
+// ───────────────────────────── Vouchers ─────────────────────────────
+
+/// Payment voucher (PV): printable record of money paid out, shared with the payee as a PDF.
+/// A document only: it posts nothing to the ledger.
+model PaymentVoucher {
+  id             String   @id @default(uuid(7)) @db.Char(36)
+  /// PV/26-27/00001, from number_sequences (doc type PAYMENT_VOUCHER).
+  voucherNumber  String   @unique @map("voucher_number") @db.VarChar(32)
+  voucherDate    DateTime @map("voucher_date") @db.Date
+  amount         Decimal  @db.Decimal(15, 2)
+  amountInWords  String   @map("amount_in_words") @db.VarChar(400)
+  paidTo         String   @map("paid_to") @db.VarChar(160)
+  clientId       String?  @map("client_id") @db.Char(36)
+  /// Digits with country code (919876543210).
+  whatsappNumber String?  @map("whatsapp_number") @db.VarChar(20)
+  onAccountOf    String   @map("on_account_of") @db.VarChar(500)
+  preparedBy     String   @map("prepared_by") @db.VarChar(120)
+  receivedBy     String?  @map("received_by") @db.VarChar(120)
+  /// Random token of the public PDF link sent on WhatsApp.
+  shareToken     String   @unique @map("share_token") @db.Char(32)
+  createdById    String   @map("created_by_id") @db.Char(36)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  client    Client? @relation(fields: [clientId], references: [id])
+  createdBy User    @relation(fields: [createdById], references: [id])
+
+  @@index([voucherDate])
+  @@index([paidTo])
+  @@map("payment_vouchers")
 }

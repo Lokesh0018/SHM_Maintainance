@@ -4,6 +4,7 @@ import { createDb } from './lib/db.js';
 import { createLogger } from './lib/logger.js';
 import { createMailer } from './modules/email/email.service.js';
 import { createRazorpayGateway } from './modules/razorpay/gateway.js';
+import { ensureVoucherTable } from './modules/vouchers/voucher-table.js';
 import { startWorkerLoops } from './worker-loop.js';
 
 const env = loadEnv();
@@ -11,6 +12,7 @@ const logger = createLogger(env);
 const db = createDb(env.DATABASE_URL, env.DATABASE_POOL_SIZE);
 const razorpay = createRazorpayGateway(env);
 const mailer = createMailer(env);
+await ensureVoucherTable(db, logger);
 const app = createApp({ db, env, logger, razorpay, mailer });
 // Shared hosting runs one process per site: the background loops run here instead of worker.ts.
 const loops = env.RUN_WORKER_IN_PROCESS

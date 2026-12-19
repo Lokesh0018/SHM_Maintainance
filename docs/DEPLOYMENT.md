@@ -194,6 +194,8 @@ Node.js 24, npm, application type Express, build script `build`, entry file `ser
    - Archive: `git archive --format=zip -o app.zip HEAD` (committed files only). Upload it to `public_html`, then start a Node.js build from the archive with the settings above. The build takes about a minute and switches over when it succeeds. A failed build leaves the previous version running.
 3. **Verify** with §7. Replace the `systemctl` rows with: hPanel → Node.js → Runtime logs shows no errors, and "Job succeeded" entries appear after the start.
 
+**Production schema state (2026-12-19).** The pending migration `20261216120000_remove_unused_modules` **drops** the tables of the removed modules (CRM, HR/payroll, projects, software subscriptions). It has not been run in production; run it only as a deliberate decision after a backup. The `payment_vouchers` table is created by the API at start-up when missing (`server/src/modules/vouchers/voucher-table.ts`), so vouchers work without a migration step; its migration is `IF NOT EXISTS` and stays a no-op later. If `SERVE_WEB_DIR` still holds the old `apps/web/dist`, the API serves `client/dist` instead.
+
 Rollback: hPanel → Node.js → Deployments → redeploy the previous version. Schema changes are not rolled back; they are additive by design.
 
 ### Backups

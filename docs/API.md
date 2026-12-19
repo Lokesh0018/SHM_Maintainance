@@ -155,6 +155,18 @@ Ledger error codes: `JOURNAL_UNBALANCED` (422, details include `difference`), `P
 | GET/POST · GET/PUT `:id` | `/purchase-orders`                      | `purchases:read` / `purchases:write` | Purchase orders                           |
 | POST                     | `/purchase-orders/:id/status` · `/bill` | `purchases:write`                    | Issue/close/cancel; draft bill from order |
 
+## Endpoints (vouchers, 2026-12-19)
+
+| Method | Path                          | Access         | Purpose                                   |
+| ------ | ----------------------------- | -------------- | ----------------------------------------- |
+| GET    | `/vouchers`                   | payments:read  | List (`q`, `page`, `pageSize`)            |
+| GET    | `/vouchers/:id`               | payments:read  | One voucher                               |
+| POST   | `/vouchers`                   | payments:write | Create; numbered PV/yy-yy/nnnnn           |
+| PUT    | `/vouchers/:id`               | payments:write | Update (number and link stay)             |
+| DELETE | `/vouchers/:id`               | payments:write | Delete (audited)                          |
+| GET    | `/vouchers/:id/pdf`           | payments:read  | PDF download                              |
+| GET    | `/public/vouchers/:token/pdf` | public         | PDF for the payee by its unguessable link |
+
 ## Endpoints (Phase 8)
 
 | Method  | Path                                                    | Permission                         | Purpose                                                  |

@@ -3,6 +3,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import swaggerUi from 'swagger-ui-express';
@@ -109,9 +110,31 @@ export function createApp(
   api.use(apiNotFound());
 
   app.use('/api/v1', api);
-  if (env.SERVE_WEB_DIR) mountWebApp(app, path.resolve(REPO_ROOT, env.SERVE_WEB_DIR));
+  if (env.SERVE_WEB_DIR) mountWebApp(app, resolveWebDir(env.SERVE_WEB_DIR, logger));
   app.use(errorHandler(logger));
   return app;
+}
+
+/**
+ * SERVE_WEB_DIR resolved from the repository root. The production setting from before the
+ * 2026-12-16 restructure (apps/web/dist) no longer exists: then the web app's current build folder,
+ * client/dist, is used, so a deploy does not depend on changing the hosting environment variables.
+ */
+export function resolveWebDir(
+  dir: string,
+  logger?: { warn: (o: object, m: string) => void },
+): string {
+  const wanted = path.resolve(REPO_ROOT, dir);
+  if (existsSync(wanted)) return wanted;
+  const current = path.resolve(REPO_ROOT, 'client/dist');
+  if (existsSync(current)) {
+    logger?.warn(
+      { configured: dir, using: 'client/dist' },
+      'SERVE_WEB_DIR not found; using client/dist',
+    );
+    return current;
+  }
+  return wanted;
 }
 
 /**

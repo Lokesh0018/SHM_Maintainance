@@ -45,7 +45,9 @@ export type RouteResult =
   | { data: unknown; meta?: PaginationMeta; status?: number }
   | { noContent: true }
   /** Streams a stored file as a download. */
-  | { file: { path: string; fileName: string; mimeType: string; size: number } };
+  | { file: { path: string; fileName: string; mimeType: string; size: number } }
+  /** Sends a file generated in memory (e.g. a PDF) as a download. */
+  | { download: { data: Buffer; fileName: string; mimeType: string } };
 
 export interface RouteDef<
   BS extends Schema | undefined,

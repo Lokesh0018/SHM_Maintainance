@@ -19,6 +19,7 @@ import { infrastructureRoutes } from './modules/infrastructure/infrastructure.ro
 import { notificationRoutes } from './modules/notifications/notifications.routes.js';
 import { settingsRoutes } from './modules/settings/settings.routes.js';
 import { systemRoutes } from './modules/system/system.routes.js';
+import { voucherRoutes } from './modules/vouchers/vouchers.routes.js';
 
 /** Every /api/v1 route. The OpenAPI document and the route-security test are built from this list. */
 export const allRoutes: readonly AnyRoute[] = [
@@ -42,6 +43,7 @@ export const allRoutes: readonly AnyRoute[] = [
   ...operationsRoutes,
   ...resourceRoutes,
   ...phase8Routes,
+  ...voucherRoutes,
 ];
 
 /**
@@ -52,4 +54,6 @@ export const PUBLIC_ROUTE_ALLOWLIST: readonly string[] = [
   'GET /health',
   'GET /ready',
   'POST /auth/login',
+  // Payment voucher PDF for the payee: read-only, found only by a 192-bit random token (2026-12-19).
+  'GET /public/vouchers/:token/pdf',
 ];
